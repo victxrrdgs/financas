@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.1';
-import * as C from './calc.js?v=5.0.1';
-import * as P from './planos.js?v=5.0.1';
-import * as L from './lock.js?v=5.0.1';
-import { interpretar, marcar } from './parser.js?v=5.0.1';
-import { icone } from './icons.js?v=5.0.1';
-import * as H from './hoje.js?v=5.0.1';
-import * as F from './folego.js?v=5.0.1';
-import * as V from './dividas.js?v=5.0.1';
-import * as U from './ui.js?v=5.0.1';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.2';
+import * as C from './calc.js?v=5.0.2';
+import * as P from './planos.js?v=5.0.2';
+import * as L from './lock.js?v=5.0.2';
+import { interpretar, marcar } from './parser.js?v=5.0.2';
+import { icone } from './icons.js?v=5.0.2';
+import * as H from './hoje.js?v=5.0.2';
+import * as F from './folego.js?v=5.0.2';
+import * as V from './dividas.js?v=5.0.2';
+import * as U from './ui.js?v=5.0.2';
 
-const VERSAO = '5.0.1';
+const VERSAO = '5.0.2';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -153,7 +153,7 @@ function gerarRecorrentes() {
 // ---------------- Render ----------------
 function render() {
   C.configurar(prefs());
-  $('#mes-label').textContent = C.rotuloMes(ym);
+  topoMes();
   $('#avatar').classList.toggle('ativo', tela === 'conta');
   // Subtelas acendem a aba de onde se chega nelas (Hoje, Movimentos, Planejar, Mais). Fluxo e Dívidas moram em Planejar.
   const aba = { dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais' }[tela] || tela;
@@ -174,6 +174,20 @@ function render() {
   else { dvAtualizar(); dvConferirQuitadas(); }
 }
 let entrar = true;
+let dirMes = 0;
+
+// Topo: ← Dezembro → com a etiqueta embaixo; o nome desliza da direita ao avançar e da esquerda ao voltar.
+function topoMes() {
+  const atual = C.ymAtual();
+  $('#mes-label').textContent = C.nomeMes(ym) + (ym.slice(0, 4) !== atual.slice(0, 4) ? ` ${ym.slice(0, 4)}` : '');
+  const tag = $('#mes-tag');
+  tag.textContent = ym === atual ? 'Este mês' : ym > atual ? 'Previsão' : 'Fechado';
+  tag.classList.toggle('atual', ym === atual);
+  if (!dirMes) return;
+  const el = $('#mes-in');
+  el.classList.remove('in-r', 'in-l'); void el.offsetWidth; el.classList.add(dirMes > 0 ? 'in-r' : 'in-l');
+  dirMes = 0;
+}
 
 // Selo da aba Movimentos: contas vencidas ou que vencem em até 5 dias (as mesmas do "Precisa de você").
 function seloMovimentos() {
@@ -345,28 +359,39 @@ function telaInicio() {
   const porDia = casc.reserva > 0 ? casc.porDia : p.podeGastar;
   const corValor = porDia <= 0 ? 'neg' : casc.reserva > 0 ? '' : corHero;
   hjDados = H.grafico30(p);
+  // Chips Hoje / Semana / Mês: por dia; por dia × 7 (até a sobra); a sobra até a próxima entrada.
+  const sobra = casc.sobra;
+  const ateTxt = p.prox ? `${esc(p.prox.t.toLowerCase())}, ${diaSemana(p.prox.d)} ${C.dataBR(p.prox.d)}` : '';
+  const per = {
+    hoje: [porDia, p.prox ? `por dia, até ${esc(p.prox.t.toLowerCase())} em ${plural(nDias, 'dia', 'dias')}` : 'por dia, nos próximos 30 dias', 'hoje'],
+    semana: [Math.max(0, Math.min(C.r2(porDia * 7), sobra)), nDias < 7 && p.prox ? `até ${ateTxt}` : 'nos próximos 7 dias', 'na semana'],
+    mes: [Math.max(0, sobra), p.prox ? `livre até ${ateTxt}` : 'livre nos próximos 30 dias', 'até a entrada'],
+  }[hjPeriodo];
   return `
   <div class="hero2">
     ${falta ? `<span class="h2-lbl">Falta dinheiro${p.prox ? ` até ${esc(p.prox.t.toLowerCase())}` : ''}</span>
     <span class="h2-linha"><span class="hero-val neg" data-count="${-p.min.s}">${fmt(-p.min.s)}</span></span>
     <span class="h2-sub">O saldo chega a ${fmt(p.min.s)} em ${diaSemana(p.min.d)} ${C.dataBR(p.min.d)}. Antecipe uma entrada, adie uma conta ou corte gastos até lá.</span>`
-    : `<span class="h2-lbl">Pode gastar hoje</span>
-    <span class="h2-linha"><span class="hero-val ${corValor}" data-count="${porDia}">${fmt(porDia)}</span><span class="h2-suf">/dia</span></span>
-    <span class="h2-sub">${ateQuando}</span>`}
-    <button class="hj-explica" data-a="hj-casc" aria-expanded="${hjCasc}" aria-controls="hj-casc">De onde vem esse valor <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    : `<span class="h2-lbl">Pode gastar ${per[2]}</span>
+    <span class="h2-linha"><span class="hero-val ${per[0] <= 0 ? 'neg' : hjPeriodo === 'hoje' ? corValor : ''}" data-count="${per[0]}">${fmt(per[0])}</span></span>
+    <span class="h2-sub">${per[1]}</span>
+    ${U.chips([['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']], hjPeriodo, 'hj-periodo', 'Período')}`}
   </div>
-  ${hjCascataHTML(casc)}
+  <section class="card g hj-cartao">
+    <button class="hj-explica" data-a="hj-casc" aria-expanded="${hjCasc}" aria-controls="hj-casc"><span>De onde vem esse número</span>${U.SETA}</button>
+    ${hjCascataHTML(casc)}
+  </section>
+
+  ${hjGraficoHTML()}
+
+  ${precisaDeVoce(r, p, rc)}
+
+  ${fgLinhaHoje()}
 
   <div class="duo">
     <div class="mini-card"><span>Sobrou até agora</span><b class="${r.sobra < 0 ? 'neg' : ''}">${fmt(r.sobra)}</b></div>
     <div class="mini-card"><span>Fim do mês previsto</span><b class="${previsao < 0 ? 'neg' : ''}">${fmt(previsao)}</b></div>
   </div>
-
-  ${precisaDeVoce(r, p, rc)}
-
-  ${hjGraficoHTML()}
-
-  ${fgLinhaHoje()}
 
   ${hjCategoriasHTML()}
 
@@ -375,6 +400,9 @@ function telaInicio() {
 
 // ----- Hoje visual (v4.1): cascata, gráfico de 30 dias, categorias contra a média -----
 let hjCasc = false;
+let hjCascAnim = false;
+let hjPeriodo = 'hoje';
+const hjPagos = new Map(); // contas pagas agora pelo "Paguei": ficam com o ✓ por alguns segundos
 let hjDados = null;
 let hjCursor = 0;
 let hjArrasto = false;
@@ -392,7 +420,8 @@ function hjPasso(id, nome, sub, valor, det, menos) {
 function hjCascataHTML(c) {
   const lista = (l) => l.map((e) => `<div><span>${esc(e.t)} · ${hjDiaSem(e.d)} ${C.dataBR(e.d)}</span><span>${fmt(Math.abs(e.v))}</span></div>`).join('');
   const ate = c.ate ? C.dataBR(c.ate) : '30 dias';
-  return `<div class="hj-casc" id="hj-casc" ${hjCasc ? '' : 'hidden'}>
+  const anim = hjCascAnim; hjCascAnim = false;
+  return `<div class="hj-casc ${anim ? 'abrindo' : ''}" id="hj-casc" ${hjCasc ? '' : 'hidden'}>
     ${hjPasso('saldo', 'Saldo nas carteiras', 'hoje', c.saldo, c.carteiras.map((x) => `<div><span>${esc(x.nome)}</span><span>${fmt(x.valor)}</span></div>`).join(''), false)}
     ${hjPasso('contas', 'Contas até a próxima entrada', `${plural(c.contas.length, 'conta', 'contas')}, até ${ate}`, c.totalContas, lista(c.contas), true)}
     ${hjPasso('faturas', 'Faturas de cartão', `${plural(c.faturas.length, 'fatura', 'faturas')} antes da entrada`, c.totalFaturas, lista(c.faturas), true)}
@@ -429,27 +458,30 @@ function hjGraficoHTML() {
   const linha = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
   const z = y(0);
   const area = `${linha}L${x(N).toFixed(1)} ${z.toFixed(1)}L${x(0).toFixed(1)} ${z.toFixed(1)}Z`;
-  const pontos = Object.entries(eventos).map(([n, es]) => `<circle cx="${x(n).toFixed(1)}" cy="${y(serie[n].s).toFixed(1)}" r="4" fill="${es.some((e) => e.v > 0) ? 'var(--lime)' : 'var(--text-2)'}" stroke="var(--bg)" stroke-width="2"/>`).join('');
-  const marcas = [0, 7, 14, 21, 28].filter((n) => n <= N).map((n) => `<text x="${x(n).toFixed(1)}" y="${H - 6}" font-size="10" fill="var(--faint)" text-anchor="${n === 0 ? 'start' : n === 28 ? 'end' : 'middle'}" font-family="Geist Mono,monospace">${n === 0 ? 'HOJE' : C.dataBR(serie[n].d)}</text>`).join('');
+  // Vencimentos como pontinhos (entrada em branco, conta em cinza); coral no dia mais apertado, lima no fim.
+  const pontos = Object.entries(eventos).filter(([n]) => Number(n) !== pior && Number(n) !== N).map(([n, es]) => `<circle cx="${x(n).toFixed(1)}" cy="${y(serie[n].s).toFixed(1)}" r="2.6" fill="${es.some((e) => e.v > 0) ? 'var(--text)' : '#5a5a5a'}"/>`).join('');
+  const marcas = [0, 7, 14, 21, 28].filter((n) => n <= N).map((n) => `<text x="${x(n).toFixed(1)}" y="${H - 6}" font-size="10" fill="var(--faint)" text-anchor="${n === 0 ? 'start' : n === 28 ? 'end' : 'middle'}" font-family="Geist,sans-serif" letter-spacing=".06em">${n === 0 ? 'HOJE' : C.dataBR(serie[n].d)}</text>`).join('');
   hjCursor = Math.min(hjCursor, N);
   const alerta = falta > 0 ? `<div class="hj-alerta"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1.5l6 10.5H1L7 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 5.5v3M7 10v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Faltam <b>${fmt(falta)}</b> em ${hjDiaSem(serie[pior].d)} ${C.dataBR(serie[pior].d)}. Antecipe uma entrada, adie uma conta ou corte gastos até lá.</span></div>` : '';
+  const apertado = pior === 0 ? 'mais apertado: hoje' : `mais apertado: dia ${Number(serie[pior].d.slice(8))}`;
   return `<section class="sec">
-    <div class="sec-h"><h3>Saldo nos próximos 30 dias</h3><span>ARRASTE</span></div>
+    <div class="sec-h"><h3>Próximos 30 dias</h3><span class="hj-apertado">${apertado}</span></div>
     <div class="hj-leitura" id="hj-leitura">${hjLeituraHTML(hjCursor)}</div>
-    <svg class="hj-chart" id="hj-chart" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Saldo previsto dos próximos 30 dias. Use as setas para ler cada dia.">
+    <svg class="hj-chart" id="hj-chart" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Saldo previsto dos próximos 30 dias, ${apertado}. Arraste ou use as setas para ler cada dia.">
       <defs><clipPath id="hj-acima"><rect x="0" y="0" width="${W}" height="${z.toFixed(1)}"/></clipPath><clipPath id="hj-abaixo"><rect x="0" y="${z.toFixed(1)}" width="${W}" height="${(H - z).toFixed(1)}"/></clipPath></defs>
-      <path d="${area}" fill="var(--lime)" opacity=".10" clip-path="url(#hj-acima)"/>
-      <path d="${area}" fill="var(--red)" opacity=".18" clip-path="url(#hj-abaixo)"/>
+      <path d="${area}" fill="var(--red)" opacity=".14" clip-path="url(#hj-abaixo)"/>
       <line x1="${L}" x2="${W - R}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="var(--line-hi)" stroke-dasharray="3 4"/>
-      <text x="${W - R}" y="${(z - 5).toFixed(1)}" font-size="10" fill="var(--faint)" text-anchor="end" font-family="Geist Mono,monospace">R$ 0</text>
-      <path d="${linha}" fill="none" stroke="var(--lime)" stroke-width="2" stroke-linejoin="round" clip-path="url(#hj-acima)"/>
-      <path d="${linha}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round" clip-path="url(#hj-abaixo)"/>
+      <text x="${W - R}" y="${(z - 5).toFixed(1)}" font-size="10" fill="var(--faint)" text-anchor="end" font-family="Geist,sans-serif">R$ 0</text>
+      <path class="desenha" pathLength="1" d="${linha}" fill="none" stroke="var(--text)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#hj-acima)"/>
+      <path class="desenha" pathLength="1" d="${linha}" fill="none" stroke="var(--red)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#hj-abaixo)"/>
       ${pontos}${marcas}
-      <g><line id="hj-cl" y1="${T}" y2="${H - B}" x1="${x(hjCursor).toFixed(1)}" x2="${x(hjCursor).toFixed(1)}" stroke="var(--text-2)" stroke-width="1"/><circle id="hj-cc" cx="${x(hjCursor).toFixed(1)}" cy="${y(serie[hjCursor].s).toFixed(1)}" r="5" fill="var(--text)" stroke="var(--bg)" stroke-width="2"/></g>
+      <circle class="pop" style="--d:1.3s" cx="${x(pior).toFixed(1)}" cy="${y(serie[pior].s).toFixed(1)}" r="4.5" fill="var(--red)"/>
+      ${pior !== N ? `<circle class="pop" style="--d:1.8s" cx="${x(N).toFixed(1)}" cy="${y(serie[N].s).toFixed(1)}" r="4.5" fill="var(--lime)"/>` : ''}
+      <g><line id="hj-cl" y1="${T}" y2="${H - B}" x1="${x(hjCursor).toFixed(1)}" x2="${x(hjCursor).toFixed(1)}" stroke="#555" stroke-width="1"/><circle id="hj-cc" cx="${x(hjCursor).toFixed(1)}" cy="${y(serie[hjCursor].s).toFixed(1)}" r="5" fill="var(--text)" stroke="var(--bg)" stroke-width="2"/></g>
     </svg>
     ${alerta}
-    <div class="hj-leg"><span><i style="background:var(--lime)"></i>Entrada</span><span><i style="background:var(--text-2)"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Saldo negativo</span></div>
-    <button class="hj-link" data-a="ir" data-id="fluxo">Ver fluxo de 60 dias</button>
+    <div class="hj-leg"><span><i style="background:var(--text)"></i>Entrada</span><span><i style="background:#5a5a5a"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Mais apertado</span><span><i style="background:var(--lime)"></i>Em 30 dias</span></div>
+    <button class="hj-link" data-a="ir" data-id="fluxo">Ver fluxo de 60 dias →</button>
   </section>`;
 }
 
@@ -477,7 +509,7 @@ function hjCategoriasHTML() {
   if (!cats.length) return '';
   const mostradas = hjTodas ? cats : cats.slice(0, 6);
   const mx = Math.max(...cats.map((c) => Math.max(c.valor, c.media))) * 1.08 || 1;
-  const linhas = mostradas.map((c) => {
+  const linhas = mostradas.map((c, i) => {
     const d = C.r2(c.valor - c.media), pct = (c.valor / mx) * 100, mp = (c.media / mx) * 100;
     const igual = Math.abs(d) < c.media * 0.03 || (c.media === 0 && c.valor === 0);
     const txt = c.media === 0 ? 'sem média ainda' : igual ? 'na média' : d > 0 ? `+${fmt(d)} que a média` : `−${fmt(-d)} que a média`;
@@ -487,7 +519,7 @@ function hjCategoriasHTML() {
     const nome = `${esc(C.catInfo(c.cat).e)} ${esc(c.cat)}`;
     return `<button class="hj-cat" data-a="hj-passo" data-id="${esc(id)}" aria-expanded="${ab}">
       <span class="hj-cat-t"><span>${nome}</span><b>${fmt(c.valor)}</b></span>
-      <span class="hj-trilho"><span class="hj-b ${d > 0 && c.media > 0 ? 'acima' : ''}" style="width:${pct.toFixed(1)}%;--ate:${pct ? Math.min(100, (mp / pct) * 100).toFixed(1) : 100}%"></span>${c.media > 0 ? `<span class="hj-m" style="left:${mp.toFixed(1)}%"></span>` : ''}</span>
+      <span class="hj-trilho"><span class="hj-b cresce-x ${d > 0 && c.media > 0 ? 'acima' : ''}" style="--d:${300 + i * 60}ms;width:${pct.toFixed(1)}%;--ate:${pct ? Math.min(100, (mp / pct) * 100).toFixed(1) : 100}%"></span>${c.media > 0 ? `<span class="hj-m" style="left:${mp.toFixed(1)}%"></span>` : ''}</span>
       <span class="hj-cat-s"><span class="${cl}">${txt}</span><span>média ${fmt(c.media)}</span></span></button>
       <div class="hj-det hj-det-cat" ${ab ? '' : 'hidden'}>${ls.map((x) => `<div><span>${esc(x.descricao || 'Sem descrição')} · ${C.dataBR(x.data)}</span><span>${fmt(x.valor)}</span></div>`).join('') || '<div><span>Sem lançamentos</span><span></span></div>'}</div>`;
   }).join('');
@@ -507,20 +539,21 @@ function telaOutroMes() {
   const nome = C.nomeMes(ym).toLowerCase();
   const valor = passado ? r.sobra : previsao;
   const abertos = [...r.abertos].sort((a, b) => a.data.localeCompare(b.data));
+  const rot = valor < 0 ? `Falta em ${nome}` : passado ? `Sobrou em ${nome}` : `Sobra prevista em ${nome}`;
   return `
   <div class="hero2">
-    <span class="h2-lbl">${passado ? `Sobrou em ${nome}` : `Previsto para o fim de ${nome}`}</span>
-    <span class="h2-linha"><span class="hero-val ${valor < 0 ? 'neg' : ''}" data-count="${valor}">${fmt(valor)}</span></span>
-    <span class="h2-sub">${passado ? `Entrou ${fmt(r.entrou)} e você pagou ${fmt(r.pago)}.` : `Entram ${fmt(r.entrou)} e saem ${fmt(r.total)} em contas e faturas.`}</span>
+    <span class="h2-lbl">${rot}</span>
+    <span class="h2-linha"><span class="hero-val ${valor < 0 ? 'neg' : ''}" data-count="${Math.abs(valor)}">${fmt(Math.abs(valor))}</span></span>
+    <span class="h2-sub">${passado ? `Entrou ${fmt(r.entrou)} e você pagou ${fmt(r.pago)}.` : valor < 0 ? `Vai faltar no fim do mês, se nada mudar. Entram ${fmt(r.entrou)} e saem ${fmt(r.total)}.` : `Entram ${fmt(r.entrou)} e saem ${fmt(r.total)} em contas e faturas.`}</span>
+    <button class="btn voltar-hoje" data-a="escolher-mes" data-id="${C.ymAtual()}">← Voltar para ${C.nomeMes(C.ymAtual()).toLowerCase()}</button>
   </div>
-  <button class="link voltar-hoje" data-a="escolher-mes" data-id="${C.ymAtual()}">‹ Voltar para hoje</button>
   <div class="duo">
     <div class="mini-card"><span>${passado ? 'Pago' : 'Já pago'}</span><b>${fmt(r.pago)}</b></div>
     <div class="mini-card"><span>${passado ? 'Ficou em aberto' : 'A pagar'}</span><b class="${r.aPagar > 0 && passado ? 'neg' : ''}">${fmt(r.aPagar)}</b></div>
   </div>
   <div class="sec">
     <div class="sec-h"><h3>${passado ? 'Ficou em aberto' : `Contas de ${nome}`}</h3>${abertos.length ? `<span class="cont">${abertos.length}</span>` : ''}</div>
-    ${abertos.length ? `<div class="list g">${abertos.slice(0, 6).map(linhaPagavel).join('')}</div>${abertos.length > 6 ? '<button class="link ver-tudo" data-a="ir" data-id="lanc">Ver tudo</button>' : ''}`
+    ${abertos.length ? `<div class="list g">${abertos.slice(0, 6).map(linhaPagavel).join('')}</div>${abertos.length > 6 ? '<button class="link ver-tudo" data-a="ir" data-id="lanc">Ver tudo →</button>' : ''}`
       : `<p class="vazio-txt">Nenhuma conta em aberto em ${nome}.</p>`}
   </div>
   ${saudeCompacta()}`;
@@ -599,24 +632,27 @@ function itensPendentes(r, p, rc) {
 
 function linhaPendente(x) {
   const btn = x.pagar
-    ? `<button class="pg ${x.primario ? 'primario' : ''}" data-a="pagar-pendente" data-tipo="${x.pagar.tipo}" data-id="${x.pagar.id}">Pagar</button>`
-    : '<span class="seta">›</span>';
+    ? `<button class="pg branco" data-a="pagar-pendente" data-tipo="${x.pagar.tipo}" data-id="${x.pagar.id}">Paguei →</button>`
+    : '<span class="seta">→</span>';
   const abre = x.acao || (x.pagar ? `data-a="${x.pagar.tipo === 'fatura' ? 'ver-fatura' : 'editar-conta'}" data-id="${x.pagar.tipo === 'fatura' ? x.pagar.card.id : x.pagar.id}"` : '');
   return `<div class="pend">
-    <i class="bol ${x.cor}"></i>
-    <div class="info" ${abre}><div class="t">${esc(x.t)}</div><div class="m ${x.sCls || ''}">${x.s}</div></div>
-    ${x.v !== undefined ? `<div class="v">${fmt(x.v)}</div>` : ''}
+    <div class="info" ${abre}><div class="t">${esc(x.t)}</div><div class="m ${x.sCls || (x.cor === 'amber' ? 'warn' : '')}">${x.s}${x.v !== undefined ? ` · ${fmt(x.v)}` : ''}</div></div>
     ${btn}
   </div>`;
 }
 
+// Conta que acabou de ser paga pelo "Paguei": fica no lugar com o ✓ lima por alguns segundos.
+const linhaPaga = (x) => `<div class="pend pago"><div class="info"><div class="t">${esc(x.t)}</div><div class="m pos">paga agora · ${fmt(x.v)}</div></div>
+  <span class="pend-ok pop-agora" role="img" aria-label="Pago"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>`;
+
 function precisaDeVoce(r, p, rc) {
   const l = itensPendentes(r, p, rc);
+  const pagos = [...hjPagos.values()];
   const prox = [...r.abertos].filter((x) => !x.pago).sort((a, b) => a.data.localeCompare(b.data))[0];
   return `<div class="sec">
     <div class="sec-h"><h3>Precisa de você</h3>${l.length ? `<span class="cont">${l.length}</span>` : ''}</div>
-    ${l.length ? `<div class="list g">${l.slice(0, 4).map(linhaPendente).join('')}</div>
-      ${l.length > 4 ? `<button class="link ver-tudo" data-a="pendentes">Ver tudo</button>` : ''}`
+    ${l.length || pagos.length ? `<div class="pend-lista">${pagos.map(linhaPaga).join('')}${l.slice(0, 4).map(linhaPendente).join('')}</div>
+      ${l.length > 4 ? '<button class="link ver-tudo" data-a="pendentes">Ver tudo →</button>' : ''}`
       : `<p class="vazio-txt">Nada pendente.${prox ? ` Próxima conta: ${esc(prox.descricao)} em ${C.dataBR(prox.data)}.` : ''}</p>`}
   </div>`;
 }
@@ -1582,6 +1618,7 @@ function atualizarOlho() {
 }
 
 function mudarMes(n) {
+  if (n) dirMes = n;
   ym = C.somarMes(ym, n);
   gerarRecorrentes();
   entrar = true;
@@ -1867,7 +1904,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.1');
+    const X = await import('./planilha.js?v=5.0.2');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2952,7 +2989,8 @@ function abrirAtalho() {
 
 // ---------------- Eventos ----------------
 const ACOES = {
-  'hj-casc': () => { hjCasc = !hjCasc; render(); },
+  'hj-casc': () => { hjCasc = !hjCasc; hjCascAnim = hjCasc; render(); },
+  'hj-periodo': (id) => { hjPeriodo = id; render(); },
   'hj-passo': (id) => { if (hjAbertos.has(id)) hjAbertos.delete(id); else hjAbertos.add(id); render(); },
   'hj-reserva': (id) => { salvarPrefs({ reserva: Math.max(0, (Number(prefs().reserva) || 0) + Number(id)) }); },
   'hj-todas': () => { hjTodas = !hjTodas; render(); },
@@ -2977,7 +3015,7 @@ const ACOES = {
   hoje: () => { if (ym !== C.ymAtual()) { ym = C.ymAtual(); mudarMes(0); } },
   'mes-picker': () => seletorMes(),
   ano: (id) => seletorMes(Number(id)),
-  'escolher-mes': (id) => { fecharModal(); if (id !== ym) { ym = id; diaSel = null; mudarMes(0); } },
+  'escolher-mes': (id) => { fecharModal(); if (id !== ym) { dirMes = id > ym ? 1 : -1; ym = id; diaSel = null; mudarMes(0); } },
   dia: (id) => { diaSel = diaSel === id ? null : id; render(); },
   recorrencias: gerenciarRecorrencias,
   exportar: () => exportar(),
@@ -3073,14 +3111,16 @@ const ACOES = {
     if (el.dataset.tipo === 'fatura') { ACOES.pagar(id, el); return; }
     const c = D.contas.find((x) => x.id === id); if (!c) return;
     const antes = { pago: c.pago, pagoEm: c.pagoEm || null, carteiraId: c.carteiraId || null };
+    hjPagos.set(c.id, { t: c.descricao, v: c.valor });
+    clearTimeout(hjPagos.t); hjPagos.t = setTimeout(() => { hjPagos.clear(); agendarRender(); }, 4000);
     store.atualizar('contas', c.id, { pago: true, pagoEm: C.hojeISO(), carteiraId: c.carteiraId || carteiraPadrao() });
-    toast(`${c.descricao} paga`, () => store.atualizar('contas', c.id, antes));
+    toast(`${c.descricao} marcada como paga`, () => { hjPagos.delete(c.id); store.atualizar('contas', c.id, antes); });
   },
   saude: () => abrirModal('Saúde financeira', cardSaude()),
   pendentes: () => {
     const r = C.resumoMes(D, ym);
     const l = itensPendentes(r, P.projecao(D, 60, { comissoes: modCom() }), modCom() ? C.resumoComissoes(D, ym) : null);
-    abrirModal('Precisa de você', `<div class="list g">${l.map(linhaPendente).join('')}</div>`);
+    abrirModal('Precisa de você', `<div class="pend-lista">${l.map(linhaPendente).join('')}</div>`);
   },
   pagar: (id, el) => {
     if (el.dataset.tipo === 'fatura') {
