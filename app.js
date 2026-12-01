@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.7';
-import * as C from './calc.js?v=5.0.7';
-import * as P from './planos.js?v=5.0.7';
-import * as L from './lock.js?v=5.0.7';
-import { interpretar, marcar } from './parser.js?v=5.0.7';
-import { icone } from './icons.js?v=5.0.7';
-import * as H from './hoje.js?v=5.0.7';
-import * as F from './folego.js?v=5.0.7';
-import * as V from './dividas.js?v=5.0.7';
-import * as U from './ui.js?v=5.0.7';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.8';
+import * as C from './calc.js?v=5.0.8';
+import * as P from './planos.js?v=5.0.8';
+import * as L from './lock.js?v=5.0.8';
+import { interpretar, marcar } from './parser.js?v=5.0.8';
+import { icone } from './icons.js?v=5.0.8';
+import * as H from './hoje.js?v=5.0.8';
+import * as F from './folego.js?v=5.0.8';
+import * as V from './dividas.js?v=5.0.8';
+import * as U from './ui.js?v=5.0.8';
 
-const VERSAO = '5.0.7';
+const VERSAO = '5.0.8';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1987,7 +1987,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.7');
+    const X = await import('./planilha.js?v=5.0.8');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);

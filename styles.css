@@ -1021,3 +1021,8 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .login-card h1, .lock-box h2 { font-weight: 300; letter-spacing: -.04em; }
 .pinpad button { background: rgba(255, 255, 255, .08); }
 .stats .val, .div-hero .val { font-weight: 300; }
+
+/* ----- Animada R8: rede de segurança do movimento reduzido (tudo parado e legível) ----- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+}
