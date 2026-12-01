@@ -1162,8 +1162,12 @@ function avisoDiario() {
   var dono = PROPS.getProperty('ALLOWED_CHAT');
   if (dono) alvos.push([dono, UID_DONO]);
   var m = chatsVinculados();
-  Object.keys(m).forEach(function (c) { alvos.push([c, m[c].uid]); });
+  // O dono também pode estar em CHATS (conectou pelo app): um aviso por chat, e só uma vez por dia.
+  Object.keys(m).forEach(function (c) { if (!alvos.some(function (a) { return String(a[0]) === String(c); })) alvos.push([c, m[c].uid]); });
+  var hoje = hojeSP(0);
   alvos.forEach(function (a) {
+    if (PROPS.getProperty('AVISO_' + a[0]) === hoje) return;
+    PROPS.setProperty('AVISO_' + a[0], hoje);
     try { UID = a[1]; try { gerarRecorrentesBot(); } catch (e) { console.log('recorrentes falhou: ' + e.message); } var t = textoAvisos(true); if (t) responder(a[0], t, botoesAvisos()); if (new Date().getDate() === 1) responder(a[0], textoFechamento(), [[{ text: 'Fechar o mês no app', url: 'https://victxrrdgs.github.io/financas/' }]]); if (new Date().getDay() === 0) responder(a[0], resumoSemanal()); }
     catch (e) { console.log('aviso falhou p/ chat ' + a[0] + ': ' + e.message); }
   });
