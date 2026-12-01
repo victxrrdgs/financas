@@ -1,5 +1,5 @@
 // Dívidas, simulador de quitação, fluxo de caixa projetado, boletos e importação de extratos.
-import * as C from './calc.js?v=4.2';
+import * as C from './calc.js?v=4.3';
 
 export const TAXA_CHEQUE = 8; // % ao mês, padrão quando a conta não tem taxa cadastrada
 const pad = C.pad;
@@ -67,7 +67,7 @@ export function simular(dividas, aporte, estrategia = 'avalanche', extra1 = 0) {
   }
   minimo = C.r2(minimo);
   const quitacao = {}; let mes = 0; let juros = 0; let falta = 0;
-  // Linha do tempo: o que vai para cada dívida em cada mês. jAcum respeita o teto legal do rotativo do cartão.
+  // Linha do tempo: o que vai para cada dívida em cada mês e o que sobra dela no fim do mês (saldos). jAcum respeita o teto legal do rotativo do cartão.
   const linhas = [];
   ds.forEach((d) => { d.jAcum = 0; });
   while (ds.some((d) => d.s > 0.005) && mes < 120) {
@@ -89,7 +89,8 @@ export function simular(dividas, aporte, estrategia = 'avalanche', extra1 = 0) {
     for (const d of [...rot, ...par]) { if (caixa <= 0) break; const p = Math.min(caixa, d.s); pagar(d, p); caixa -= p; }
     const quitadas = [];
     ds.forEach((d) => { if (d.s <= 0.005 && !quitacao[d.id]) { quitacao[d.id] = mes; quitadas.push(d.id); } });
-    linhas.push({ mes, pg, juros: C.r2(jMes), sobra: C.r2(Math.max(0, caixa)), quitadas });
+    const saldos = {}; ds.forEach((d) => { saldos[d.id] = C.r2(Math.max(0, d.s)); });
+    linhas.push({ mes, pg, juros: C.r2(jMes), sobra: C.r2(Math.max(0, caixa)), quitadas, saldos });
   }
   const viavel = !falta && !ds.some((d) => d.s > 0.005);
   return { viavel, meses: mes, juros: C.r2(juros), quitacao, minimo, falta: C.r2(falta), linhas, ordem: Object.entries(quitacao).sort((a, b) => a[1] - b[1]).map(([id]) => id) };

@@ -1,13 +1,14 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=4.2';
-import * as C from './calc.js?v=4.2';
-import * as P from './planos.js?v=4.2';
-import * as L from './lock.js?v=4.2';
-import { interpretar, marcar } from './parser.js?v=4.2';
-import { icone } from './icons.js?v=4.2';
-import * as H from './hoje.js?v=4.2';
-import * as F from './folego.js?v=4.2';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=4.3';
+import * as C from './calc.js?v=4.3';
+import * as P from './planos.js?v=4.3';
+import * as L from './lock.js?v=4.3';
+import { interpretar, marcar } from './parser.js?v=4.3';
+import { icone } from './icons.js?v=4.3';
+import * as H from './hoje.js?v=4.3';
+import * as F from './folego.js?v=4.3';
+import * as V from './dividas.js?v=4.3';
 
-const VERSAO = '4.2';
+const VERSAO = '4.3';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -161,6 +162,8 @@ function render() {
   const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais }[tela]();
   el.innerHTML = html;
   animarHero();
+  if (tela !== 'dividas') dvParar();
+  else { dvAtualizar(); dvConferirQuitadas(); }
 }
 
 function trocarTela(t) {
@@ -1854,7 +1857,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=4.2');
+    const X = await import('./planilha.js?v=4.3');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2205,6 +2208,175 @@ function guiaDividas(ds, sim, aporte, minimo) {
   ${linhas ? `<div class="sec"><details class="dicas plano-mes"><summary>Mês a mês: quanto pagar em cada dívida</summary>${linhas}</details></div>` : ''}`;
 }
 
+// ---------------- Dívidas interativas (v4.3) ----------------
+// Barra empilhada que encolhe mês a mês (uma cor por dívida), extra mensal com a nova data e a economia, e comemoração.
+let dvExtra = 0;
+let dvSel = null;
+let dvTocando = null;
+const dvReduz = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dvMes = (n, longo) => fgMes(C.somarMes(C.ymAtual(), n), longo);
+const dvCtx = () => {
+  const ds = P.listaDividas(D);
+  const p = prefs();
+  const est = p.planoEstrategia || 'avalanche';
+  const aporte = Number(p.planoValor) || Math.ceil((P.simular(ds, 0, est).minimo * 1.3) / 50) * 50;
+  return { ds, aporte, est, ef: V.efeitoExtra(ds, aporte, dvExtra, est), cores: V.coresDe(ds) };
+};
+
+// Esqueleto do bloco; as alturas e os textos vêm de dvAtualizar(), chamado logo depois do render.
+function dvBlocoHTML(ds, aporte, est) {
+  const ef = V.efeitoExtra(ds, aporte, dvExtra, est);
+  const cores = V.coresDe(ds);
+  const cols = V.colunas(ds, ef.base, ef.com);
+  const n = cols.length;
+  const barras = cols.map((c) => `<button class="dv-col" data-a="dv-mes" data-id="${c.k}">
+      <span class="dv-fant"></span>${ds.map((d) => `<span class="dv-seg" data-d="${esc(d.id)}" style="background:${cores[d.id]}"></span>`).join('')}
+      <svg class="dv-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('');
+  const rot = cols.map((c) => { const m = C.somarMes(C.ymAtual(), c.k); return `<span class="${c.k === 0 || m.endsWith('-01') ? 'ano' : ''}">${c.k === 0 ? 'hoje' : C.nomeMes(m, true).slice(0, 3).toLowerCase()}</span>`; }).join('');
+  const maxExtra = Math.max(1000, Math.ceil(aporte / 100) * 100);
+  return `<section class="card g dv-card" data-topo="${Math.max(1, cols[0].total)}">
+    <div id="dv-hero"></div>
+    <h3>Como a dívida encolhe</h3>
+    <div class="fg-s">Uma cor por dívida; cada barra é o que falta no fim do mês. Toque num mês para ver o detalhe.</div>
+    <div class="dv-graf">
+      <div class="dv-pinos" id="dv-pinos"></div>
+      <div class="dv-barras" style="grid-template-columns:repeat(${n},1fr)" role="group" aria-label="O que falta das dívidas mês a mês">${barras}</div>
+      <div class="fg-rot dv-rot" style="grid-template-columns:repeat(${n},1fr)">${rot}</div>
+      ${ef.base.meses + 1 > n ? `<div class="fg-s" style="margin-top:6px">Mostrando os primeiros ${n - 1} meses de ${ef.base.meses}.</div>` : ''}
+    </div>
+    <div class="dv-leg" id="dv-leg"><i></i>sem o extra</div>
+    <div class="fg-det dv-det" id="dv-det"></div>
+    <button class="dv-play" data-a="dv-tocar" id="dv-play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span>Ver mês a mês</span></button>
+  </section>
+  <section class="card g fg-ctl dv-ctl">
+    <div class="fg-c">
+      <div class="fg-ch"><b>Extra por mês</b><output id="dv-o-extra"></output></div>
+      <small>Além dos ${fmt(aporte)} que você separa hoje. Vai primeiro para ${est === 'avalanche' ? 'o juro mais caro' : 'a menor dívida'}.</small>
+      <input type="range" id="dv-extra" min="0" max="${maxExtra}" step="50" value="${dvExtra}" aria-label="Quanto separar a mais por mês para as dívidas">
+      <div class="fg-chips" role="group" aria-label="Valores rápidos">${[0, 100, 200, 300, 500].map((v) => `<button data-a="dv-extra" data-id="${v}" aria-pressed="${v === dvExtra}">${v ? '+' + v : 'nada'}</button>`).join('')}</div>
+      <div class="dv-ef" id="dv-ef"></div>
+      <button class="dv-usar" data-a="dv-usar" id="dv-usar" hidden></button>
+    </div>
+  </section>`;
+}
+
+// Atualiza o gráfico no lugar (as barras animam a altura) e reescreve os textos.
+function dvAtualizar() {
+  const card = $('.dv-card'); if (!card) return;
+  const x = dvCtx();
+  const { ds, ef, cores } = x; const com = ef.com;
+  if (!ds.length || !com.viavel) return;
+  const cols = V.colunas(ds, ef.base, com);
+  const escala = (170 - 6) / Number(card.dataset.topo || 1);
+  const k0 = Math.min(dvSel ?? 0, cols.length - 1);
+  $$('.dv-col').forEach((el, k) => {
+    const c = cols[k]; if (!c) return;
+    el.querySelectorAll('.dv-seg').forEach((sg) => { const v = c.saldos[sg.dataset.d] || 0; sg.style.height = `${v > 0.005 ? Math.max(3, v * escala).toFixed(1) : 0}px`; sg.classList.toggle('zero', v <= 0.005); });
+    el.querySelector('.dv-fant').style.height = `${dvExtra ? (c.totalBase * escala).toFixed(1) : 0}px`;
+    el.classList.toggle('livre', k > 0 && c.total < 0.01);
+    el.classList.toggle('sel', k === k0);
+    el.setAttribute('aria-pressed', String(k === k0));
+    el.setAttribute('aria-label', `${k === 0 ? 'Hoje' : `Fim de ${dvMes(k, true)}`}: faltam ${fmt(c.total)}${c.quitadas.length ? `; quita ${c.quitadas.map((id) => ds.find((d) => d.id === id)?.nome).join(' e ')}` : ''}`);
+  });
+  $('#dv-leg').style.visibility = dvExtra ? 'visible' : 'hidden';
+  // Hero
+  const ganho = dvExtra && ef.meses > 0 ? ` · <span class="dv-ganho">${plural(ef.meses, 'mês', 'meses')} antes</span>` : '';
+  $('#dv-hero').innerHTML = `<div class="hero2 dv-hero" aria-live="polite"><span class="h2-lbl">Livre das dívidas em</span>
+    <span class="dv-big">${fgCap(dvMes(com.meses, true))}</span>
+    <span class="h2-sub">${plural(com.meses, 'mês', 'meses')} separando ${fmt(x.aporte + dvExtra)} por mês, com ${fmt(com.juros)} de juros${ganho}.</span></div>`;
+  // Marcas: onde cada dívida zera. Próximas umas das outras, empilham.
+  const n = cols.length; const usados = []; const niveis = [];
+  const pinos = ds.filter((d) => com.quitacao[d.id] && com.quitacao[d.id] < n).sort((a, b) => com.quitacao[a.id] - com.quitacao[b.id]).map((d) => {
+    const k = com.quitacao[d.id]; const nivel = usados.filter((u) => Math.abs(u - k) < 2).length; usados.push(k); niveis.push(nivel);
+    const pos = k >= n - 2 ? `right:${(((n - 1 - k) / n) * 100).toFixed(2)}%;left:auto;transform:none` : `left:${(((k + 0.5) / n) * 100).toFixed(2)}%`;
+    return `<span class="dv-pin" style="${pos};bottom:${nivel * 15}px">${esc(V.curto(d.nome))}</span>`;
+  });
+  $('#dv-pinos').style.height = `${30 + 15 * Math.max(0, ...niveis)}px`;
+  $('#dv-pinos').innerHTML = pinos.join('');
+  // Detalhe do mês escolhido (no "hoje" funciona como legenda das cores)
+  const c = cols[k0]; const ln = com.linhas[k0 - 1];
+  const linhas = ds.map((d) => {
+    const v = c.saldos[d.id] || 0; const zerou = c.quitadas.includes(d.id); const feita = v < 0.005 && !zerou;
+    const pago = ln ? ln.pg[d.id] || 0 : 0;
+    const m = k0 === 0 ? (d.parcela ? `${d.restantes || Math.ceil(d.saldo / d.parcela)}x de ${fmt(d.parcela)}` : `juros ≈${String(d.taxa).replace('.', ',')}% ao mês`) : pago ? `pagou ${fmt(pago)}` : 'quitada';
+    return `<div class="dv-lin ${zerou ? 'zerou' : ''} ${feita ? 'feita' : ''}"><i style="background:${cores[d.id]}"></i>
+      <span class="n">${esc(d.nome)}<small>${m}</small></span>
+      <span class="v">${zerou ? 'quitada!' : feita ? '—' : fmt(v)}<small>${zerou || feita ? '' : `zera em ${dvMes(com.quitacao[d.id])}`}</small></span></div>`;
+  }).join('');
+  $('#dv-det').innerHTML = `<div class="fg-dt">${k0 === 0 ? 'Hoje' : `Fim de ${dvMes(k0, true)}`} · ${c.total < 0.01 ? 'livre!' : `faltam ${fmt(c.total)}`}</div>${linhas}
+    ${ln && ln.juros > 0 ? `<div class="dv-lin"><i></i><span class="n">Juros do mês</span><span class="v">${fmt(ln.juros)}</span></div>` : ''}`;
+  // Controle
+  $('#dv-o-extra').textContent = `+${fmt(dvExtra)}/mês`;
+  $$('[data-a="dv-extra"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.id) === dvExtra)));
+  const efEl = $('#dv-ef');
+  efEl.classList.toggle('fraco', !dvExtra);
+  efEl.innerHTML = !dvExtra
+    ? `Hoje: livre em ${dvMes(ef.base.meses)}, com ${fmt(ef.base.juros)} de juros. Arraste para ver o que muda.`
+    : `Livre em <b>${dvMes(com.meses)}</b> em vez de ${dvMes(ef.base.meses)}${ef.meses > 0 ? ` (<b>${plural(ef.meses, 'mês', 'meses')} antes</b>)` : ' (mesmo mês)'} · <b>${ef.juros >= 0.5 ? `${fmt(ef.juros)} a menos de juros` : 'juros quase iguais'}</b>.${ef.adiantadas.map((a) => `<br>${esc(ds.find((d) => d.id === a.id).nome)}: ${dvMes(a.de)} → <b>${dvMes(a.para)}</b>`).join('')}`;
+  const usar = $('#dv-usar');
+  usar.hidden = !dvExtra;
+  usar.textContent = `Usar ${fmt(x.aporte + dvExtra)} por mês no plano`;
+}
+
+// Comemoração: aviso com o nome da dívida e confete nas cores dela (sem confete com movimento reduzido).
+function dvFesta(titulo, sub, cores, origem, muito) {
+  let f = $('#dv-festa');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'dv-festa'; f.className = 'dv-festa'; f.setAttribute('role', 'status'); f.setAttribute('aria-live', 'polite');
+    f.innerHTML = '<span class="dv-festa-ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b></b><small></small></span>';
+    document.body.append(f);
+  }
+  f.querySelector('b').textContent = titulo; f.querySelector('small').textContent = sub;
+  f.classList.add('on'); clearTimeout(dvFesta.t); dvFesta.t = setTimeout(() => f.classList.remove('on'), 2800);
+  if (dvReduz() || !origem) return;
+  const r = origem.getBoundingClientRect(); const x0 = r.left + r.width / 2; const y0 = r.top + r.height * 0.6;
+  for (let i = 0; i < (muito ? 60 : 26); i++) {
+    const p = document.createElement('i'); p.className = 'dv-confete'; p.style.background = cores[i % cores.length];
+    p.style.left = `${x0}px`; p.style.top = `${y0}px`; document.body.append(p);
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; const vel = 140 + Math.random() * 160;
+    const dx = Math.cos(ang) * vel; const dy = Math.sin(ang) * vel;
+    p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: 0.55 }, { transform: `translate(${dx * 1.3}px,${dy + 260}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }],
+      { duration: 1300 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => p.remove();
+  }
+}
+
+// Comemora o mês k da simulação, se alguma dívida zera nele.
+function dvFestejarMes(k) {
+  const { ds, ef, cores } = dvCtx(); const ln = ef.com.linhas[k - 1];
+  if (!ln || !ln.quitadas.length) return;
+  const nomes = ln.quitadas.map((id) => ds.find((d) => d.id === id)?.nome || id);
+  const restam = ds.filter((d) => (ln.saldos[d.id] || 0) > 0.005).length;
+  dvFesta(`${nomes.join(' e ')} ${nomes.length > 1 ? 'quitadas' : 'quitada'}!`,
+    `Em ${dvMes(k, true)}. ${restam ? (restam === 1 ? 'Falta 1 dívida.' : `Faltam ${restam} dívidas.`) : 'Você fica livre das dívidas.'}`,
+    [...ln.quitadas.map((id) => cores[id]), '#c6f432'], $(`.dv-col[data-id="${k}"]`), !restam);
+}
+
+function dvParar() { clearInterval(dvTocando); dvTocando = null; const b = $('#dv-play span'); if (b) b.textContent = 'Ver mês a mês'; }
+function dvTocar() {
+  if (dvTocando) { dvParar(); return; }
+  const meses = Math.min(dvCtx().ef.com.meses, V.MAX_COLUNAS - 1);
+  let k = 0; dvSel = 0; dvAtualizar();
+  $('#dv-play span').textContent = 'Parar';
+  dvTocando = setInterval(() => {
+    if (!$('.dv-card')) { dvParar(); return; }
+    k++; if (k > meses) { dvParar(); return; }
+    dvSel = k; dvAtualizar(); dvFestejarMes(k);
+  }, dvReduz() ? 1400 : 900);
+}
+
+// Quitação de verdade: uma dívida que estava na lista da última visita e sumiu ganha a comemoração, uma vez só.
+function dvConferirQuitadas() {
+  const ds = P.listaDividas(D);
+  const vistas = prefs().dividasVistas;
+  const { sumiram, agora } = V.quitadasDesde(ds, vistas);
+  if (V.mesmaLista(agora, vistas)) return;
+  salvarPrefs({ dividasVistas: agora });
+  if (!sumiram.length) return;
+  setTimeout(() => dvFesta(`${sumiram.map((d) => d.nome).join(' e ')} ${sumiram.length > 1 ? 'quitadas' : 'quitada'}!`,
+    ds.length ? (ds.length === 1 ? 'Falta 1 dívida. Continue assim.' : `Faltam ${ds.length} dívidas. Continue assim.`) : 'Você está livre das dívidas!',
+    ['#c6f432', ...V.CORES], $('.dv-card') || $('#conteudo'), !ds.length), 400);
+}
+
 function telaDividas() {
   const ds = P.listaDividas(D);
   const p = prefs();
@@ -2227,6 +2399,7 @@ function telaDividas() {
     </div>
     ${jurosMes > 0 ? `<div class="aviso">Hoje você perde cerca de <b>${fmt(jurosMes)} por mês</b> (${fmt(jurosMes * 12)} por ano) só com juros das dívidas rotativas.</div>` : ''}
   </div>
+  ${ds.length && sim.viavel ? dvBlocoHTML(ds, aporte, estrategia) : ''}
   ${ds.length ? `<div class="sec"><div class="sec-h"><h3>Suas dívidas</h3></div><div class="list g">${ds.map((d) => `<div class="row">
       <div class="ic" style="--c:${d.parcela ? '#60a5fa' : '#fb7185'}">${d.tipo === 'Financiamento' ? '🏠' : d.parcela ? '📆' : '🔥'}</div>
       <div class="info"><div class="t">${esc(d.nome)}</div><div class="m">${esc(d.tipo)} · ${d.parcela ? `${d.restantes}x de ${fmt(d.parcela)}${d.juros ? ` · ${String(d.juros).replace('.', ',')}% a.m.` : ''}` : `juros ≈${d.taxa.toFixed(1).replace('.', ',')}% ao mês`}</div></div>
@@ -2775,6 +2948,16 @@ const ACOES = {
   'hj-todas': () => { hjTodas = !hjTodas; render(); },
   'fg-vaga': (id) => { fgVaga = id === '' ? null : Number(id); fgAtualizar(); if (fgVaga !== null && !fgSal()) $('#fg-sal')?.focus(); },
   'fg-mes': (id) => { fgSel = fgSel === Number(id) ? null : Number(id); fgAtualizar(); },
+  'dv-mes': (id) => { dvParar(); dvSel = Number(id); dvAtualizar(); dvFestejarMes(Number(id)); },
+  'dv-extra': (id) => { dvExtra = Number(id); const r = $('#dv-extra'); if (r) r.value = dvExtra; dvAtualizar(); },
+  'dv-tocar': () => dvTocar(),
+  'dv-usar': () => {
+    const { aporte } = dvCtx(); const antes = prefs().planoValor; const novo = aporte + dvExtra;
+    dvExtra = 0; salvarPrefs({ planoValor: novo });
+    const r = $('#dv-extra'); if (r) r.value = 0;
+    dvAtualizar();
+    toast(`Plano com ${fmt(novo)} por mês`, () => salvarPrefs({ planoValor: antes || 0 }));
+  },
   'novo-boleto': () => formBoleto(),
   'novo-financiamento': () => formFinanciamento(),
   'editar-financiamento': (id) => { const r = D.recorrentes.find((x) => x.id === id); if (r) formFinanciamento(r); },
@@ -2926,6 +3109,7 @@ function ligarEventos() {
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'fg-corte') { fgCorte = Number(e.target.value) || 0; fgAtualizar(); }
+    if (e.target.id === 'dv-extra') { dvExtra = Number(e.target.value) || 0; dvAtualizar(); }
     if (e.target.id === 'fg-sal') { const v = C.parseValor(e.target.value); fgSalario = v > 0 ? v : 0; fgAtualizar(); }
   });
   document.addEventListener('change', (e) => {
