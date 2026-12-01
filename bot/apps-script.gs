@@ -479,11 +479,19 @@ function callbackFoto(q, p) {
   var raw = cache.get('p' + pid);
   if (!raw) { tg('editMessageText', { chat_id: chat, message_id: msg, text: 'Essa leitura expirou. Mande a foto de novo.' }); return tg('answerCallbackQuery', { callback_query_id: q.id }); }
   var x = JSON.parse(raw);
+  if (x.cap && (p[0] === 'ok' || p[0] === 'no')) {
+    var aberta = true; try { fsReq('get', 'capturas/' + pid); } catch (e) { aberta = false; }
+    if (!aberta) { cache.remove('p' + pid); tg('editMessageText', { chat_id: chat, message_id: msg, text: '✔️ Já resolvido no app.' }); return tg('answerCallbackQuery', { callback_query_id: q.id }); }
+    try { fsReq('delete', 'capturas/' + pid); } catch (e) { }
+  }
   if (p[0] === 'no') tg('editMessageText', { chat_id: chat, message_id: msg, text: '❌ Cancelado.' });
   else if (p[0] === 'tc') tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg, reply_markup: { inline_keyboard: botoesCarteiras(pid, listar('carteiras')) } });
   else if (p[0] === 'pc') {
     var c = listar('carteiras')[Number(p[2])];
-    if (c) { x.cart = c; x.tipo = c.tipo === 'cartao' ? 'compra' : (x.tipo === 'compra' ? 'conta' : x.tipo); cache.put('p' + pid, JSON.stringify(x), 21600); }
+    if (c) {
+      x.cart = c; x.tipo = c.tipo === 'cartao' ? 'compra' : (x.tipo === 'compra' ? 'conta' : x.tipo); cache.put('p' + pid, JSON.stringify(x), 21600);
+      if (x.cap) try { fsReq('patch', 'capturas/' + pid + '?updateMask.fieldPaths=carteiraId&updateMask.fieldPaths=tipo', paraFS({ carteiraId: c.id, tipo: x.tipo })); } catch (e) { }
+    }
     tg('editMessageText', { chat_id: chat, message_id: msg, parse_mode: 'HTML', text: previa(x, x.cab), reply_markup: { inline_keyboard: botoesPrevia(pid) } });
   } else if (p[0] === 'ok') {
     if (!x.cart && x.tipo !== 'entrada') { tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Escolha o cartão ou a conta primeiro' }); return; }
@@ -497,12 +505,21 @@ function callbackFoto(q, p) {
 // ---------------- Categorias aprendidas ----------------
 // Cada "Mudar categoria" vira regra para aquele estabelecimento (por usuário).
 function chaveLoja(s) { return norm(s).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); }
-function aprendidas() { try { return JSON.parse(PROPS.getProperty('APRENDE_' + UID) || '{}'); } catch (e) { return {}; } }
+// Ficam em usuarios/{uid}/regras/{chave com "-"} = { chave, categoria }; o app mostra e edita (Mais → Regras de categoria).
+function idRegra(k) { return k.replace(/ /g, '-'); }
+function aprendidas() {
+  var m = {};
+  var velhas = PROPS.getProperty('APRENDE_' + UID);
+  if (velhas) { // migra as que estavam na propriedade do script (até a v5.1)
+    try { var o = JSON.parse(velhas); Object.keys(o).forEach(function (k) { fsReq('patch', 'regras/' + encodeURIComponent(idRegra(k)), paraFS({ chave: k, categoria: o[k] })); }); } catch (e) { console.log('migrar regras: ' + e.message); return {}; }
+    PROPS.deleteProperty('APRENDE_' + UID);
+  }
+  try { listar('regras').forEach(function (r) { if (r.chave) m[r.chave] = r.categoria; }); } catch (e) { }
+  return m;
+}
 function aprender(descricao, cat) {
   var k = chaveLoja(descricao); if (!k) return;
-  var m = aprendidas(); m[k] = cat;
-  var ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]];
-  PROPS.setProperty('APRENDE_' + UID, JSON.stringify(m));
+  fsReq('patch', 'regras/' + encodeURIComponent(idRegra(k)), paraFS({ chave: k, categoria: cat }));
 }
 
 // ---------------- Captura por notificação (MacroDroid / Atalhos do iPhone) ----------------
@@ -572,6 +589,10 @@ function receberNotificacao(e) {
   if (x.erro) return;
   x.cab = '📲 <b>Vi uma notificação' + (app ? ' do ' + esc(app) : '') + ':</b>';
   var pid = Utilities.getUuid().slice(0, 8);
+  x.cap = true;
+  try {
+    fsReq('patch', 'capturas/' + pid, paraFS({ tipo: x.tipo, valor: x.valor, descricao: x.descricao, data: x.data, categoria: x.categoria, parcelas: x.parcelas || 1, carteiraId: x.cart ? x.cart.id : null, app: String(app).slice(0, 30), criadoEm: Date.now() }));
+  } catch (err) { console.log('capturas: ' + err.message); }
   cache.put('p' + pid, JSON.stringify(x), 21600);
   responder(dono.chat, previa(x, x.cab), x.cart ? botoesPrevia(pid) : botoesCarteiras(pid, carteiras));
 }

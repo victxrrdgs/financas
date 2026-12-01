@@ -1,14 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.1';
-import * as C from './calc.js?v=5.1';
-import * as P from './planos.js?v=5.1';
-import * as L from './lock.js?v=5.1';
-import { interpretar, marcar } from './parser.js?v=5.1';
-import { icone } from './icons.js?v=5.1';
-import * as H from './hoje.js?v=5.1';
-import * as F from './folego.js?v=5.1';
-import * as V from './dividas.js?v=5.1';
-import * as U from './ui.js?v=5.1';
-import * as G from './grupos.js?v=5.1';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.2';
+import * as C from './calc.js?v=5.2';
+import * as P from './planos.js?v=5.2';
+import * as L from './lock.js?v=5.2';
+import { interpretar, marcar } from './parser.js?v=5.2';
+import { icone } from './icons.js?v=5.2';
+import * as H from './hoje.js?v=5.2';
+import * as F from './folego.js?v=5.2';
+import * as V from './dividas.js?v=5.2';
+import * as U from './ui.js?v=5.2';
+import * as G from './grupos.js?v=5.2';
+import * as K from './caixa.js?v=5.2';
 
 const VERSAO = '5.1';
 
@@ -166,11 +167,11 @@ function render() {
   topoMes();
   $('#avatar').classList.toggle('ativo', tela === 'conta');
   // Subtelas acendem a aba de onde se chega nelas (Hoje, Movimentos, Planejar, Mais). Fluxo e Dívidas moram em Planejar.
-  const aba = { dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
+  const aba = { caixa: 'inicio', regras: 'mais', dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   seloMovimentos();
   const el = $('#conteudo');
-  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo }[tela]();
+  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras }[tela]();
   el.innerHTML = html;
   // Animações de entrada só na troca de tela (ou na 1ª abertura), nunca a cada atualização dos dados.
   if (entrar) {
@@ -387,6 +388,7 @@ function telaInicio() {
     <span class="h2-sub">${per[1]}</span>
     ${U.chips([['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']], hjPeriodo, 'hj-periodo', 'Período')}`}
   </div>
+  ${cxSelo()}
   <section class="card g hj-cartao">
     <button class="hj-explica" data-a="hj-casc" aria-expanded="${hjCasc}" aria-controls="hj-casc"><span>De onde vem esse número</span>${U.SETA}</button>
     ${hjCascataHTML(casc)}
@@ -1158,6 +1160,8 @@ function telaMais() {
     ['Relatórios', 'Gastos por categoria e comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
     ['Dividir contas', grupos.length ? `${plural(grupos.length, 'grupo', 'grupos')}${cx ? ' e uma conexão' : ''}` : cx ? `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}` : 'Grupos com várias pessoas e acerto por Pix', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-grupos"'],
     ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
+    ['Caixa de entrada', D.capturas.length ? `${plural(D.capturas.length, 'gasto capturado', 'gastos capturados')} para revisar` : 'Gastos lidos das notificações do banco', ic('<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>'), 'data-a="ir" data-id="caixa"'],
+    ['Regras de categoria', D.regras.length ? `${plural(D.regras.length, 'regra aprendida', 'regras aprendidas')}` : 'O que o bot aprende quando você muda a categoria', ic('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>'), 'data-a="ir" data-id="regras"'],
     ['Bot do Telegram', (D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Ligado · avisos e lançamentos pelo chat' : 'Lance pelo Telegram e receba avisos', ic('<path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15z"/>'), 'data-a="cfg-telegram"'],
     ['Perfil e configurações', 'Conta, bloqueio, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
   ];
@@ -1165,6 +1169,110 @@ function telaMais() {
   return `<div class="mais-topo"><span class="avatar mais-av">${avatarHTML()}</span><div><div class="mais-nome">${esc(nome)}</div><div class="mais-sync">${esc(syncStatus || 'Sincronizado')}</div></div></div>
   <nav class="list g mais" aria-label="Mais opções">${itens.map(([t, d, i, a]) => `<button class="row" ${a}>
     <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">→</span></button>`).join('')}</nav>`;
+}
+
+// ----- Caixa de entrada (v5.2): gastos lidos das notificações, ainda não confirmados no Telegram -----
+// O bot grava cada captura em capturas/{pid}; confirmar aqui ou no Telegram apaga o documento.
+function cxSelo() {
+  const n = D.capturas.length;
+  if (!n) return '';
+  return `<button class="cx-selo" data-a="ir" data-id="caixa"><span class="cx-ponto" aria-hidden="true"></span><span><b>${n}</b> para revisar</span><span class="cx-selo-m">${n === 1 ? 'gasto capturado' : 'gastos capturados'}</span><span class="seta">→</span></button>`;
+}
+
+function telaCaixa() {
+  const l = K.ordenarCapturas(D.capturas);
+  const cards = l.map((c) => {
+    const ent = c.tipo === 'entrada';
+    return `<article class="cx-card" data-id="${c.id}">
+      <div class="cx-fundo" aria-hidden="true"><span class="cx-f-ok">✓ Confirmar</span><span class="cx-f-ign">Ignorar ✕</span></div>
+      <div class="cx-frente">
+        <div class="cx-h"><span class="cap">${esc(c.app || 'Notificação')} · ${C.dataBR(c.data)}</span><span class="cx-val ${ent ? 'pos' : ''}">${ent ? '+ ' : ''}${fmt(c.valor)}</span></div>
+        <div class="cx-desc">${esc(c.descricao || 'Sem descrição')}</div>
+        <div class="cx-campos">
+          <label><span>Onde</span><select data-cx="cart" data-id="${c.id}"><option value="">Escolha…</option>${D.carteiras.map((k) => `<option value="${k.id}" ${k.id === c.carteiraId ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
+          ${ent ? '' : `<label><span>Categoria</span><select data-cx="cat" data-id="${c.id}">${optsCategorias(c.categoria || 'Outros')}</select></label>`}
+        </div>
+        <div class="cx-acoes"><button class="btn" data-a="cx-ign" data-id="${c.id}">Ignorar</button><button class="btn primary" data-a="cx-ok" data-id="${c.id}">Confirmar</button></div>
+      </div></article>`;
+  }).join('');
+  return `${subTopo('Hoje · Caixa de entrada', 'inicio')}
+  <div class="pl-topo"><span class="cap">${l.length ? plural(l.length, 'gasto', 'gastos') + ' para revisar' : 'Tudo revisado'}</span><h1>${l.length ? 'Confirme o que o banco avisou' : 'Nada esperando por você'}</h1></div>
+  ${l.length ? `<p class="vazio-txt cx-dica">Deslize para a direita para confirmar e para a esquerda para ignorar. Mudar a categoria ensina o bot para a próxima vez.</p>${cards}`
+    : '<p class="vazio-txt">Os gastos lidos das notificações do banco (MacroDroid ou Atalhos do iPhone) aparecem aqui até você confirmar, aqui ou no Telegram. Para ligar, mande /captura para o bot.</p>'}`;
+}
+
+function cxMudou(sel) {
+  const c = D.capturas.find((x) => x.id === sel.dataset.id); if (!c) return;
+  if (sel.dataset.cx === 'cart') { store.atualizar('capturas', c.id, { carteiraId: sel.value || null }); return; }
+  store.atualizar('capturas', c.id, { categoria: sel.value });
+  const chave = K.chaveLoja(c.descricao);
+  if (chave) { store.definir('regras', K.idRegra(chave), { chave, categoria: sel.value }); toast(`Vou lembrar: ${chave} → ${sel.value}`); }
+}
+
+async function cxConfirmar(id) {
+  const c = D.capturas.find((x) => x.id === id); if (!c) return;
+  const r = K.lancamentoDaCaptura(c, D.carteiras);
+  if (r.erro) { toast(r.erro); cxVoltar(id); return; }
+  const { id: _, ...dados } = c;
+  const novo = await store.adicionar(r.col, r.doc);
+  store.remover('capturas', id);
+  toast(`${r.doc.descricao} · ${fmt(r.doc.valor)} lançado ✓`, () => { store.remover(r.col, novo); store.definir('capturas', id, dados); });
+}
+
+function cxIgnorar(id) {
+  const c = D.capturas.find((x) => x.id === id); if (!c) return;
+  const { id: _, ...dados } = c;
+  store.remover('capturas', id);
+  toast('Ignorado', () => store.definir('capturas', id, dados));
+}
+
+function cxVoltar(id) {
+  const f = $(`.cx-card[data-id="${id}"] .cx-frente`);
+  if (f) { f.style.transition = ''; f.style.transform = ''; f.parentElement.dataset.dir = ''; }
+}
+
+// Deslizar o cartão: passou de 35% da largura confirma (direita) ou ignora (esquerda).
+function cxLigarDeslize() {
+  let alvo = null; let x0 = 0; let y0 = 0; let dx = 0; let horiz = null;
+  document.addEventListener('pointerdown', (e) => {
+    const f = e.target.closest && e.target.closest('.cx-frente');
+    if (!f || e.target.closest('select, button, label')) return;
+    alvo = f; x0 = e.clientX; y0 = e.clientY; dx = 0; horiz = null;
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!alvo) return;
+    dx = e.clientX - x0;
+    if (horiz === null && (Math.abs(dx) > 8 || Math.abs(e.clientY - y0) > 8)) horiz = Math.abs(dx) > Math.abs(e.clientY - y0);
+    if (!horiz) return;
+    alvo.style.transition = 'none';
+    alvo.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+    alvo.parentElement.dataset.dir = dx > 0 ? 'ok' : 'ign';
+  });
+  const soltar = () => {
+    if (!alvo) return;
+    const f = alvo; alvo = null;
+    const id = f.parentElement.dataset.id;
+    f.style.transition = '';
+    if (horiz && Math.abs(dx) > f.offsetWidth * 0.35) {
+      f.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`;
+      setTimeout(() => (dx > 0 ? cxConfirmar(id) : cxIgnorar(id)), 180);
+    } else { f.style.transform = ''; f.parentElement.dataset.dir = ''; }
+  };
+  document.addEventListener('pointerup', soltar);
+  document.addEventListener('pointercancel', soltar);
+}
+
+// ----- Regras de categoria (v5.2): o que o bot aprendeu com "Mudar categoria" -----
+function telaRegras() {
+  const l = K.listarRegras(D.regras);
+  return `${subTopo('Mais · Regras de categoria', 'mais')}
+  <div class="pl-topo"><span class="cap">${l.length ? plural(l.length, 'regra', 'regras') : 'Nenhuma regra ainda'}</span><h1>O que eu já aprendi</h1></div>
+  <p class="vazio-txt">Quando você muda a categoria de um gasto, no Telegram ou na caixa de entrada, eu uso a mesma categoria na próxima vez que esse lugar aparecer.</p>
+  ${l.length ? `<div class="list g rg-lista">${l.map((r) => `<div class="row rg-row">
+    <div class="info"><div class="t">${esc(r.chave)}</div></div>
+    <select data-rg="${r.id}" aria-label="Categoria de ${esc(r.chave)}">${optsCategorias(r.categoria)}</select>
+    <button class="rg-del" data-a="rg-del" data-id="${r.id}" aria-label="Apagar regra ${esc(r.chave)}">✕</button></div>`).join('')}</div>` : ''}
+  <div class="grp-acoes"><button class="btn primary" data-a="rg-nova">Nova regra</button></div>`;
 }
 
 // ----- Lançar em uma linha (item 02) -----
@@ -1998,7 +2106,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.1');
+    const X = await import('./planilha.js?v=5.2');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3417,6 +3525,18 @@ async function mostrarPublico(tok) {
 
 // ---------------- Eventos ----------------
 const ACOES = {
+  'cx-ok': (id) => cxConfirmar(id),
+  'cx-ign': (id) => cxIgnorar(id),
+  'rg-del': (id) => {
+    const r = D.regras.find((x) => x.id === id); if (!r) return;
+    store.remover('regras', id);
+    toast(`Regra "${r.chave}" apagada`, () => store.definir('regras', id, { chave: r.chave, categoria: r.categoria }));
+  },
+  'rg-nova': () => campoTexto('Nova regra', 'Nome do lugar (como aparece no banco)', '', (n) => {
+    const chave = K.chaveLoja(n); if (!chave) return;
+    store.definir('regras', K.idRegra(chave), { chave, categoria: 'Outros' });
+    toast('Regra criada. Escolha a categoria na lista.');
+  }, 'Ex.: ifood, padaria pao quente. Vale quando a descrição do gasto for exatamente essa.'),
   'ir-grupos': () => trocarTela('grupos'),
   'ir-grupo': (id) => { grpAtual = id; trocarTela('grupo'); },
   'grp-novo': () => campoTexto('Novo grupo', 'Nome do grupo', '', async (n) => {
@@ -3669,6 +3789,7 @@ function ligarEventos() {
     if (hjArrasto || (e.pointerType === 'mouse' && e.target.closest && e.target.closest('#hj-chart'))) hjMoverCursor(hjDiaDoPonteiro(e));
   });
   document.addEventListener('pointerup', () => { hjArrasto = false; });
+  cxLigarDeslize();
   document.addEventListener('keydown', (e) => {
     if (!e.target.matches || !e.target.matches('#hj-chart') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault(); hjMoverCursor(hjCursor + (e.key === 'ArrowRight' ? 1 : -1));
@@ -3687,6 +3808,8 @@ function ligarEventos() {
       return;
     }
     if (e.target.matches('[data-filtro-emp]')) { filtroEmpresa = e.target.value; render(); }
+    if (e.target.matches('[data-cx]')) cxMudou(e.target);
+    if (e.target.matches('[data-rg]')) store.atualizar('regras', e.target.dataset.rg, { categoria: e.target.value });
   });
   $('#mes-ant').addEventListener('click', () => mudarMes(-1));
   $('#mes-prox').addEventListener('click', () => mudarMes(1));
@@ -3718,7 +3841,7 @@ function ligarEventos() {
   let x0 = null; let y0 = null;
   const main = $('#conteudo');
   main.addEventListener('touchstart', (e) => {
-    if (e.target.closest('.scroll-x, .pills')) { x0 = null; return; }
+    if (e.target.closest('.scroll-x, .pills, .cx-card')) { x0 = null; return; }
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
   }, { passive: true });
   main.addEventListener('touchend', (e) => {

@@ -1059,3 +1059,28 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .grp-qr:empty { display: none; }
 .grp-qr svg { width: 100%; height: auto; display: block; stroke: none; }
 #publico main { padding-top: calc(var(--st) + 10px); padding-bottom: 60px; }
+
+/* ---------- Caixa de entrada e regras (v5.2) ---------- */
+.cx-selo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 4px 0 12px; padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface); text-align: left; }
+.cx-selo b { font-weight: 600; }
+.cx-selo-m { flex: 1; color: var(--muted); font-size: 13px; }
+.cx-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: cx-pulso 1.6s ease-in-out infinite; }
+@keyframes cx-pulso { 50% { opacity: .35; } }
+.cx-dica { margin-bottom: 12px; }
+.cx-card { position: relative; margin-bottom: 12px; border-radius: var(--r); overflow: hidden; }
+.cx-fundo { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font: 500 13px Geist, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.cx-f-ok, .cx-f-ign { opacity: 0; transition: opacity .2s; }
+.cx-f-ok { color: var(--lime); } .cx-f-ign { color: var(--red); }
+.cx-card[data-dir="ok"] .cx-f-ok, .cx-card[data-dir="ign"] .cx-f-ign { opacity: 1; }
+.cx-frente { position: relative; padding: 16px; border-radius: var(--r); background: #141414; touch-action: pan-y; transition: transform .3s var(--ease); user-select: none; }
+.cx-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cx-val { font-size: 22px; font-weight: 500; letter-spacing: -.03em; }
+.cx-val.pos { color: var(--lime); }
+.cx-desc { margin: 4px 0 12px; font-size: 17px; }
+.cx-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cx-campos label span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.cx-campos select { width: 100%; min-height: 44px; }
+.cx-acoes { display: flex; gap: 8px; margin-top: 12px; }
+.rg-row select { max-width: 46%; min-height: 44px; }
+.rg-del { min-width: 44px; min-height: 44px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .cx-ponto { animation: none; } .cx-frente { transition: none; } }
