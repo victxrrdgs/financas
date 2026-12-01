@@ -899,3 +899,30 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .lz-fbtns { display: flex; gap: 8px; margin-top: 10px; animation: rise .5s .4s ease both; }
 .lz-fbtns .btn { padding: 0 18px; }
 @media (prefers-reduced-motion: reduce) { .lz-anel { display: none; } .lz-circ, .lz-circ path, .lz-res, .lz-res2, .lz-fbtns { animation: none !important; } .lz-grid label { transition: none; } }
+
+/* ----- Animada R4: Planejar ----- */
+.pl-topo { padding: 18px 4px 6px; }
+.pl-topo h1 { margin: 6px 0 0; font-size: 34px; font-weight: 300; letter-spacing: -.05em; line-height: 1.05; }
+.pl-card { display: block; padding: 18px; margin-top: 12px; color: var(--text); }
+.pl-h { display: flex; justify-content: space-between; font: 500 11px Geist, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.pl-h span:last-child:not(:first-child) { color: var(--text); }
+.pl-dura { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.pl-dura b { font-size: 56px; font-weight: 300; letter-spacing: -.06em; line-height: 1; }
+.pl-dura span { font-size: 17px; font-weight: 300; }
+.pl-regua { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; height: 36px; margin-top: 14px; }
+.pl-regua span { background: #fff; border-radius: 4px; }
+.pl-regua span.falta { background: transparent; border: 1px solid var(--red); }
+.pl-quando { display: block; font-size: 26px; font-weight: 300; letter-spacing: -.04em; margin-top: 8px; }
+.pl-prog { display: block; height: 6px; background: #2a2a2a; border-radius: 6px; overflow: hidden; margin-top: 12px; }
+.pl-prog span { display: block; height: 100%; background: var(--lime); border-radius: 6px; }
+.pl-rod { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.pl-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.pl-duo .pl-card { margin-top: 0; padding: 16px; }
+.pl-mini { display: block; width: 100%; height: 40px; margin-top: 12px; }
+.pl-num { display: block; font-size: 30px; font-weight: 300; letter-spacing: -.05em; margin-top: 10px; }
+.pl-nota { display: block; font-size: 13px; margin-top: 6px; color: var(--text-2); }
+.pl-meta { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.pl-meta > span { flex: 1; min-width: 0; }
+.pl-mt { display: block; font-size: 16px; margin-top: 4px; }
+.pl-meta b { font-size: 22px; font-weight: 300; letter-spacing: -.04em; }
+.meta { border-radius: var(--r); }

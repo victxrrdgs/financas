@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.3';
-import * as C from './calc.js?v=5.0.3';
-import * as P from './planos.js?v=5.0.3';
-import * as L from './lock.js?v=5.0.3';
-import { interpretar, marcar } from './parser.js?v=5.0.3';
-import { icone } from './icons.js?v=5.0.3';
-import * as H from './hoje.js?v=5.0.3';
-import * as F from './folego.js?v=5.0.3';
-import * as V from './dividas.js?v=5.0.3';
-import * as U from './ui.js?v=5.0.3';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.4';
+import * as C from './calc.js?v=5.0.4';
+import * as P from './planos.js?v=5.0.4';
+import * as L from './lock.js?v=5.0.4';
+import { interpretar, marcar } from './parser.js?v=5.0.4';
+import { icone } from './icons.js?v=5.0.4';
+import * as H from './hoje.js?v=5.0.4';
+import * as F from './folego.js?v=5.0.4';
+import * as V from './dividas.js?v=5.0.4';
+import * as U from './ui.js?v=5.0.4';
 
-const VERSAO = '5.0.3';
+const VERSAO = '5.0.4';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -924,18 +924,60 @@ function anel(pct, cor, conteudo) {
     <circle cx="29" cy="29" r="${r}" stroke="${cor}" stroke-linecap="round" stroke-dasharray="${(Math.min(100, pct) / 100) * c} ${c}"/></svg>${conteudo}</div>`;
 }
 
+// Linha mini (fluxo de 60 dias) em traço branco que se desenha.
+function linhaMini(serie, W = 132, H = 40) {
+  const vs = serie.map((x) => x.s); const mx = Math.max(...vs, 0), mn = Math.min(...vs, 0), amp = mx - mn || 1;
+  const d = serie.map((x, i) => `${i ? 'L' : 'M'}${((i / (serie.length - 1)) * W).toFixed(1)} ${(H - 2 - ((x.s - mn) / amp) * (H - 4)).toFixed(1)}`).join('');
+  return `<svg class="pl-mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="desenha" pathLength="1" d="${d}" fill="none" stroke="var(--text)" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
 function telaPlanejar() {
   const orc = C.orcamentosMes(D, ym);
   const carts = D.carteiras;
   const h = C.ymAtual();
-  const fg = fgResumo();
+  const { r } = fgResumo();
+  // Fôlego: meses que o dinheiro dura + régua de 7 barras (brancas com saldo, contorno coral quando falta)
+  const dura = r.acaba === -1 ? `${F.HORIZONTE}+` : String(r.acaba);
+  const ate = r.acaba === -1 ? `sem faltar até ${fgMes(r.meses[F.HORIZONTE - 1].ym)}` : r.acaba === 0 ? `falta já em ${fgMes(r.meses[0].ym)}` : `${r.acaba === 1 ? 'mês' : 'meses'}, até o fim de ${fgMes(r.meses[r.acaba - 1].ym, true).replace(/ de \d+$/, '')}`;
+  const sete = r.meses.slice(0, 7); const top = Math.max(1, ...sete.map((x) => Math.abs(x.fim)));
+  const regua = sete.map((x, i) => `<span class="cresce-y ${x.fim < 0 ? 'falta' : ''}" style="--d:${200 + i * 50}ms;height:${Math.max(8, Math.round((Math.abs(x.fim) / top) * 100))}%"></span>`).join('');
+  // Dívidas: quando fica livre e quanto já foi pago desde que o plano começou a ser acompanhado
+  const ds = P.listaDividas(D);
+  const totalD = C.r2(ds.reduce((t, d) => t + d.saldo, 0));
+  let cardDiv = '';
+  if (ds.length) {
+    const { aporte, est } = dvCtx(); const sim = P.simular(ds, aporte, est);
+    const ini = Math.max(Number(prefs().dividasInicio) || 0, totalD);
+    if (ini > (Number(prefs().dividasInicio) || 0) + 0.5) salvarPrefs({ dividasInicio: ini });
+    const pct = ini > 0 ? Math.max(0, Math.min(100, Math.round((1 - totalD / ini) * 100))) : 0;
+    const quando = sim.viavel ? `Livre em ${C.nomeMes(C.somarMes(h, sim.meses), true).toLowerCase()}/${C.somarMes(h, sim.meses).slice(2, 4)}` : 'Ajuste o valor mensal';
+    cardDiv = `<button class="card g pl-card" data-a="ir" data-id="dividas">
+      <span class="pl-h"><span>Plano das dívidas</span><span>→</span></span>
+      <span class="pl-quando">${quando}</span>
+      <span class="pl-prog"><span class="cresce-x" style="--d:300ms;width:${pct}%"></span></span>
+      <span class="pl-rod"><span>${plural(ds.length, 'dívida', 'dívidas')} · ${fmt(totalD)}</span><span>${pct}% pago</span></span></button>`;
+  } else cardDiv = '<button class="card g pl-card" data-a="ir" data-id="dividas"><span class="pl-h"><span>Plano das dívidas</span><span>→</span></span><span class="pl-quando">Sem dívidas</span></button>';
+  const pj = P.projecao(D, 60, { comissoes: modCom() });
+  const perto = orc.filter((o) => o.pct >= 80).length;
+  const meta = D.metas.find((m) => Number(m.guardado || 0) < Number(m.alvo || 0)) || D.metas[0];
+  const metaPct = meta && meta.alvo > 0 ? Math.round((meta.guardado / meta.alvo) * 100) : 0;
   return `
-  <button class="card g fg-plan" data-a="ir" data-id="folego"><span class="chev">›</span><div class="lbl">Quantos meses eu aguento</div><div class="val ${fg.r.acaba === 0 ? 'neg' : ''}">${fgCap(fgDura(fg.r))}</div><div class="sub">${fg.quando}. Simule a vaga e cortes.</div></button>
-  <div class="grid2" style="margin-top:12px">
-    <button class="card g" data-a="ir" data-id="dividas"><span class="chev">›</span><div style="font-size:1.5rem">📉</div><div class="val" style="font-size:1rem;margin-top:8px">Plano das dívidas</div><div class="sub">Simulador e ordem de pagamento</div></button>
-    <button class="card g" data-a="ir" data-id="fluxo"><span class="chev">›</span><div style="font-size:1.5rem">📆</div><div class="val" style="font-size:1rem;margin-top:8px">Fluxo de caixa</div><div class="sub">Saldo previsto em 60 dias</div></button>
+  <div class="pl-topo"><span class="cap">Planejar</span><h1>O que vem pela frente</h1></div>
+  <button class="card g pl-card" data-a="ir" data-id="folego">
+    <span class="pl-h"><span>Quantos meses eu aguento</span><span>→</span></span>
+    <span class="pl-dura"><b class="${r.acaba === 0 ? 'neg' : ''}">${dura}</b><span>${ate}</span></span>
+    <span class="pl-regua" aria-hidden="true">${regua}</span>
+  </button>
+  ${cardDiv}
+  <div class="pl-duo">
+    <button class="card g pl-card" data-a="ir" data-id="fluxo"><span class="pl-h"><span>Fluxo · 60 dias</span></span>${linhaMini(pj.serie)}
+      <span class="pl-nota ${pj.min.s < 0 ? 'neg' : ''}">${pj.min.s < 0 ? `falta dia ${Number(pj.min.d.slice(8))}` : `aperta dia ${Number(pj.min.d.slice(8))}`}</span></button>
+    <button class="card g pl-card" data-a="pl-orc"><span class="pl-h"><span>Orçamentos</span></span>
+      <span class="pl-num">${orc.length ? `${perto} de ${orc.length}` : '—'}</span><span class="pl-nota ${perto ? 'warn' : ''}">${orc.length ? (perto ? 'perto do limite' : 'tudo dentro') : 'nenhum ainda'}</span></button>
   </div>
-  <div class="sec">
+  ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Metas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
+
+  <div class="sec" id="pl-orcamentos">
     <div class="sec-h"><h3>Orçamentos de ${C.nomeMes(ym).toLowerCase()}</h3><button data-a="novo-orcamento">+ Novo</button></div>
     ${orc.length ? `<div class="list g">${orc.map((o) => {
       const ci = C.catInfo(o.categoria);
@@ -1942,7 +1984,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.3');
+    const X = await import('./planilha.js?v=5.0.4');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2207,7 +2249,7 @@ function fgAtualizar() {
 function telaFluxo() {
   const p = P.projecao(D, 60, { comissoes: modCom() });
   const ent = p.ev.filter((e) => e.v > 0).reduce((t, e) => t + e.v, 0); const sai = p.ev.filter((e) => e.v < 0).reduce((t, e) => t - e.v, 0);
-  return `<button class="link" data-a="ir" data-id="inicio" style="margin:10px 4px">‹ Voltar</button>
+  return `<button class="link" data-a="ir" data-id="planejar" style="margin:10px 4px">← Planejar</button>
   <div class="card g">
     <div class="lbl">Fluxo de caixa · próximos 60 dias</div>
     <div class="stats" style="margin-top:8px">
@@ -3029,6 +3071,7 @@ function abrirAtalho() {
 const ACOES = {
   'hj-casc': () => { hjCasc = !hjCasc; hjCascAnim = hjCasc; render(); },
   'hj-periodo': (id) => { hjPeriodo = id; render(); },
+  'pl-orc': () => $('#pl-orcamentos')?.scrollIntoView({ behavior: U.reduz() ? 'auto' : 'smooth' }),
   'hj-passo': (id) => { if (hjAbertos.has(id)) hjAbertos.delete(id); else hjAbertos.add(id); render(); },
   'hj-reserva': (id) => { salvarPrefs({ reserva: Math.max(0, (Number(prefs().reserva) || 0) + Number(id)) }); },
   'hj-todas': () => { hjTodas = !hjTodas; render(); },
