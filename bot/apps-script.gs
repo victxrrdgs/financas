@@ -124,8 +124,8 @@ function interpretar(texto, carteiras) {
   var desc = tokens.filter(function (w) { return usados.indexOf(w) < 0 && PARADAS.indexOf(w) < 0; });
   var descricao = texto.split(/\s+/).filter(function (w) { return desc.indexOf(norm(w).replace(/[^a-z0-9+]/g, '')) >= 0; }).join(' ').trim();
   var nd = norm(descricao + ' ' + texto);
-  var categoria = 'Outros';
-  for (var i = 0; i < REGRAS.length; i++) if (REGRAS[i][0].test(nd)) { categoria = REGRAS[i][1]; break; }
+  var categoria = aprendidas()[chaveLoja(descricao)] || 'Outros';
+  for (var i = 0; categoria === 'Outros' && i < REGRAS.length; i++) if (REGRAS[i][0].test(nd)) { categoria = REGRAS[i][1]; break; }
   if (!descricao) descricao = categoria;
   descricao = descricao.charAt(0).toUpperCase() + descricao.slice(1);
   return { tipo: tipo, valor: valor, data: data, parcelas: parcelas, cart: cart, descricao: descricao, categoria: categoria };
@@ -157,6 +157,7 @@ function callback(q) {
   } else if (acao === 'set') {
     var cat = CATS[Number(p[3])];
     fsReq('patch', col + '/' + id + '?updateMask.fieldPaths=categoria', paraFS({ categoria: cat }));
+    try { aprender(deFS(fsReq('get', col + '/' + id)).descricao, cat); } catch (e) { console.log('aprender: ' + e.message); }
     tg('editMessageText', { chat_id: chat, message_id: msg, text: q.message.text.replace(/🏷️ .*$/m, '🏷️ ' + cat), reply_markup: { inline_keyboard: [[{ text: '🏷️ Mudar categoria', callback_data: 'cat:' + p[1] + ':' + id }, { text: '↩️ Desfazer', callback_data: 'del:' + p[1] + ':' + id }]] } });
   }
   tg('answerCallbackQuery', { callback_query_id: q.id });
@@ -233,6 +234,7 @@ function doPost(e) {
     tg('setMyCommands', { commands: [{ command: 'ajuda', description: 'Como lançar gastos' }, { command: 'contas', description: 'Seus cartões e contas' }] });
     return pagina('<h2>Conectado ✅</h2><p>Agora toque no link e depois em <b>Iniciar</b> no Telegram:</p><p><a target="_blank" style="font-size:18px" href="https://t.me/' + BOT_USER + '?start=' + codigoPareamento() + '">Abrir @' + BOT_USER + '</a></p>');
   }
+  if (e.parameter && e.parameter.n) { try { receberNotificacao(e); } catch (err) { console.log('notificação: ' + err.message); } return ok; }
   console.log('doPost: tem k=' + !!(e.parameter && e.parameter.k) + ' | k confere=' + (e.parameter && e.parameter.k === PROPS.getProperty('SEGREDO')));
   if (!e.parameter || e.parameter.k !== PROPS.getProperty('SEGREDO')) return ok;
   var up = JSON.parse(e.postData.contents);
@@ -276,6 +278,7 @@ function processar(up) {
     if (texto === '/sair') { desvincularChat(chat); return; }
     if (up.callback_query) callback(up.callback_query);
     else if (texto === '/ajuda' || texto === '/help') responder(chat, AJUDA);
+    else if (/^\/captura\b/.test(texto)) responder(chat, textoCaptura(chat, uid));
     else if (comandoConsulta(chat, texto)) { }
     else if (texto === '/contas') responder(chat, listar('carteiras').map(function (c) { return (c.tipo === 'cartao' ? '💳 ' : '🏦 ') + c.nome; }).join('\n') || 'Nenhuma cadastrada.');
     else if (texto && perguntar(chat, texto)) { }
@@ -441,8 +444,8 @@ function analisarComprovante(t) {
   return { valor: valor, data: data, tipo: tipo, loja: loja, banco: banco };
 }
 
-function previa(x) {
-  return '🧾 <b>Li o comprovante:</b>\n' + (x.tipo === 'entrada' ? '💰 ' : x.tipo === 'conta' ? '🏦 ' : '💳 ') + '<b>' + brl(x.valor) + '</b> · ' + x.descricao +
+function previa(x, cab) {
+  return (cab || '🧾 <b>Li o comprovante:</b>') + '\n' + (x.tipo === 'entrada' ? '💰 ' : x.tipo === 'conta' ? '🏦 ' : '💳 ') + '<b>' + brl(x.valor) + '</b> · ' + x.descricao +
     '\n📅 ' + x.data.slice(8) + '/' + x.data.slice(5, 7) + ' · ' + (x.cart ? x.cart.nome : '❓ escolha o cartão/conta') + '\n🏷️ ' + x.categoria + '\n\nEstá certo?';
 }
 function botoesPrevia(pid) {
@@ -481,7 +484,7 @@ function callbackFoto(q, p) {
   else if (p[0] === 'pc') {
     var c = listar('carteiras')[Number(p[2])];
     if (c) { x.cart = c; x.tipo = c.tipo === 'cartao' ? 'compra' : (x.tipo === 'compra' ? 'conta' : x.tipo); cache.put('p' + pid, JSON.stringify(x), 21600); }
-    tg('editMessageText', { chat_id: chat, message_id: msg, parse_mode: 'HTML', text: previa(x), reply_markup: { inline_keyboard: botoesPrevia(pid) } });
+    tg('editMessageText', { chat_id: chat, message_id: msg, parse_mode: 'HTML', text: previa(x, x.cab), reply_markup: { inline_keyboard: botoesPrevia(pid) } });
   } else if (p[0] === 'ok') {
     if (!x.cart && x.tipo !== 'entrada') { tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Escolha o cartão ou a conta primeiro' }); return; }
     cache.remove('p' + pid);
@@ -489,6 +492,97 @@ function callbackFoto(q, p) {
     gravar(chat, x);
   }
   return tg('answerCallbackQuery', { callback_query_id: q.id });
+}
+
+// ---------------- Categorias aprendidas ----------------
+// Cada "Mudar categoria" vira regra para aquele estabelecimento (por usuário).
+function chaveLoja(s) { return norm(s).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); }
+function aprendidas() { try { return JSON.parse(PROPS.getProperty('APRENDE_' + UID) || '{}'); } catch (e) { return {}; } }
+function aprender(descricao, cat) {
+  var k = chaveLoja(descricao); if (!k) return;
+  var m = aprendidas(); m[k] = cat;
+  var ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]];
+  PROPS.setProperty('APRENDE_' + UID, JSON.stringify(m));
+}
+
+// ---------------- Captura por notificação (MacroDroid / Atalhos do iPhone) ----------------
+// O celular manda POST para <url do app>?n=<chave> com o texto da notificação do banco.
+// O bot interpreta e pergunta no Telegram antes de lançar (mesmo fluxo da foto).
+var BANCOS = ['nubank', 'inter', 'itau', 'santander', 'bradesco', 'caixa', 'c6', 'mercado pago', 'picpay', 'neon', 'next', 'banco do brasil', 'sicoob', 'sicredi', 'pan', 'will', 'pao de acucar', 'pagbank'];
+var DEPLOY_ID = 'AKfycbxBw9hyAWU0R74u51aJYCu83IV-ezB6vBfy1r41PuceBeOpX7A4s_5nYs3czhmMfU1B'; // implantação do app da Web (clasp deployments)
+function chavesCaptura() { try { return JSON.parse(PROPS.getProperty('CAPTURA') || '{}'); } catch (e) { return {}; } }
+function textoCaptura(chat, uid) {
+  var m = chavesCaptura(), chave = null;
+  Object.keys(m).forEach(function (k) { if (m[k].chat === String(chat)) chave = k; });
+  if (!chave) { chave = Utilities.getUuid().replace(/-/g, '').slice(0, 20); m[chave] = { uid: uid, chat: String(chat) }; PROPS.setProperty('CAPTURA', JSON.stringify(m)); }
+  var url = 'https://script.google.com/macros/s/' + DEPLOY_ID + '/exec?n=' + chave;
+  return '📲 <b>Captura automática</b>\nNo MacroDroid (Android) ou no Atalhos (iPhone), envie um <b>POST</b> para:\n<code>' + url + '</code>\n\n' +
+    'Corpo (texto): <code>app|título|texto</code> da notificação.\nNo MacroDroid: <code>[app_name]|[notification_title]|[notification]</code>\n\n' +
+    'Eu pergunto aqui antes de lançar. Não compartilhe esse link.';
+}
+// Devolve o texto "sintético" para o interpretar, ou null se não for uma transação.
+function lerNotificacao(app, titulo, texto) {
+  var tudo = [titulo, texto].filter(Boolean).join(' · ');
+  var n = norm(app + ' ' + tudo);
+  var vm = tudo.match(/R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
+  if (!vm) return null;
+  if (/fatura (fechou|fechada|disponivel|aberta)|limite (disponivel|ajustado|aumentado)|vence|vencimento|cashback|investi|rendeu|rendimento|recusad|negad|nao aprovad|estorn|cancelad|agendad/.test(n)) return null;
+  var wallet = /wallet|google pay|carteira/.test(norm(app));
+  var tipo = /\brecebe(u|mos)\b|recebid|caiu na|deposito|transferencia recebida/.test(n) ? 'entrada'
+    : /\bpix\b|transferencia|enviou|enviad|\bdebito\b|pagamento (efetuado|realizado|de boleto)|boleto pago/.test(n) ? 'conta'
+    : /compra|aprovad|pagou|pagamento/.test(n) || wallet ? 'compra' : null;
+  if (!tipo) return null;
+  var resto = tudo.replace(vm[0], ' ');
+  var loja = '';
+  if (wallet && titulo) loja = titulo;
+  else {
+    [/\bem\s+/, /\bno estabelecimento\s+/, /\bpara\s+/, /\bde\s+/].some(function (pre) {
+      var lm = resto.match(new RegExp(pre.source + "([A-Za-zÀ-ú0-9*&'][^,.·|\\n]{1,40}?)(?=\\s+(?:para o|no cart|com o|com cart|foi|às|as|aprovad\\w*)\\b|[,.·|\\n]|$)", 'i'));
+      if (lm) loja = lm[1];
+      return !!lm;
+    });
+  }
+  loja = loja.replace(/^(de|da|do)\s+/i, '').replace(/\*+/g, ' ').replace(/\b(cart[aã]o|final|cr[eé]dito|d[eé]bito)\b.*$/i, '').trim()
+    .split(/\s+/).filter(function (w, i, a) { return a.indexOf(w) === i; }).slice(0, 4).join(' ');
+  var achar = function (t) { return BANCOS.filter(function (b) { return new RegExp('\\b' + b + '\\b').test(t); })[0]; };
+  var banco = achar(norm(app)) || achar(n) || '';
+  var fm = tudo.match(/final\s*(\d{4})|[•*·]{2}\s*(\d{4})/i);
+  var final = fm ? (fm[1] || fm[2]) : '';
+  return [tipo === 'entrada' ? 'recebi' : '', tipo === 'conta' ? 'debito' : '', vm[1], loja, banco, final].join(' ').replace(/\s+/g, ' ').trim();
+}
+function receberNotificacao(e) {
+  var dono = chavesCaptura()[e.parameter.n];
+  if (!dono) return;
+  UID = dono.uid;
+  var corpo = (e.postData && e.postData.contents) || '';
+  var app = e.parameter.app || '', titulo = e.parameter.titulo || '', texto = e.parameter.texto || '';
+  if (!texto) {
+    try { var j = JSON.parse(corpo); app = j.app || ''; titulo = j.titulo || j.title || ''; texto = j.texto || j.text || ''; }
+    catch (x) { var p = corpo.split('|'); if (p.length >= 3) { app = p[0]; titulo = p[1]; texto = p.slice(2).join('|'); } else texto = corpo; }
+  }
+  var sint = lerNotificacao(app, titulo, texto);
+  console.log('notificação de ' + app + ' → ' + (sint || 'ignorada'));
+  if (!sint) return;
+  var cache = CacheService.getScriptCache();
+  var dk = 'n' + norm(dono.uid + sint).replace(/[^a-z0-9]/g, '').slice(0, 200);
+  if (cache.get(dk)) return; // a mesma notificação chega repetida
+  cache.put(dk, '1', 600);
+  var carteiras = listar('carteiras');
+  var x = interpretar(sint, carteiras);
+  if (x.erro) return;
+  x.cab = '📲 <b>Vi uma notificação' + (app ? ' do ' + esc(app) : '') + ':</b>';
+  var pid = Utilities.getUuid().slice(0, 8);
+  cache.put('p' + pid, JSON.stringify(x), 21600);
+  responder(dono.chat, previa(x, x.cab), x.cart ? botoesPrevia(pid) : botoesCarteiras(pid, carteiras));
+}
+// Rode no editor para conferir o leitor com exemplos reais.
+function testarNotificacoes() {
+  [['Nubank', 'Compra aprovada', 'Compra de R$ 42,90 APROVADA em IFOOD *IFOOD para o cartão com final 1234.'],
+   ['Inter', 'Compra aprovada', 'Compra no débito de R$ 18,50 em PADARIA SAO JOSE aprovada.'],
+   ['Google Wallet', 'Uber', 'R$ 23,40 com Nubank •• 1234'],
+   ['Nubank', 'Transferência recebida', 'Você recebeu uma transferência de R$ 150,00 de FULANO.'],
+   ['Nubank', 'Fatura fechada', 'Sua fatura de R$ 800,00 fechou.']]
+    .forEach(function (t) { Logger.log(t[0] + ': ' + lerNotificacao(t[0], t[1], t[2])); });
 }
 
 // Rode no editor depois de autorizar: testa a permissão do Google Drive (OCR).

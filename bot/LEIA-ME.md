@@ -60,3 +60,9 @@ Se a regra mudar no app, copie de novo esses trechos.
 5. Mande `/start` para o bot no Telegram.
 
 Funções de teste: `testarAcesso()`, `diagnostico()`, `testarOCR()`, `testarConsultas()`.
+
+## Captura automática por notificação (v4.0)
+- `/captura` no Telegram devolve um link pessoal. O celular (MacroDroid no Android, Atalhos no iPhone) faz POST nele com `app|título|texto` da notificação do banco.
+- O bot interpreta (`lerNotificacao`) e pergunta antes de lançar. Notificações que não são transação (fatura, limite, estorno…) são ignoradas; repetidas, também.
+- "Mudar categoria" ensina o bot: a categoria passa a valer para aquele estabelecimento.
+- Depois de mudar `doPost`, publicar uma versão nova da implantação: `clasp deploy -i <id da implantação> -d "..."`.
