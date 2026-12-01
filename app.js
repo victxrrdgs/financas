@@ -1,14 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=4.3';
-import * as C from './calc.js?v=4.3';
-import * as P from './planos.js?v=4.3';
-import * as L from './lock.js?v=4.3';
-import { interpretar, marcar } from './parser.js?v=4.3';
-import { icone } from './icons.js?v=4.3';
-import * as H from './hoje.js?v=4.3';
-import * as F from './folego.js?v=4.3';
-import * as V from './dividas.js?v=4.3';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0';
+import * as C from './calc.js?v=5.0';
+import * as P from './planos.js?v=5.0';
+import * as L from './lock.js?v=5.0';
+import { interpretar, marcar } from './parser.js?v=5.0';
+import { icone } from './icons.js?v=5.0';
+import * as H from './hoje.js?v=5.0';
+import * as F from './folego.js?v=5.0';
+import * as V from './dividas.js?v=5.0';
+import * as U from './ui.js?v=5.0';
 
-const VERSAO = '4.3';
+const VERSAO = '5.0';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -37,7 +38,6 @@ document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.ma
 const salvarPrefs = (mud) => { const { id, ...atual } = prefs(); store.definir('config', 'prefs', { ...atual, ...mud }); };
 let paradas = [];
 const geradosNestaSessao = new Set();
-let ultimoHero = null;
 
 const fmt = (v) => (ocultar ? 'R$ ••••' : brl.format(Number(v) || 0));
 const fmtCurto = (v) => (ocultar ? '••' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(v || 0));
@@ -155,39 +155,49 @@ function render() {
   C.configurar(prefs());
   $('#mes-label').textContent = C.rotuloMes(ym);
   $('#avatar').classList.toggle('ativo', tela === 'conta');
-  // Subtelas acendem a aba de onde se chega nelas (navegação do redesign: Hoje, Movimentos, Planejar, Mais).
-  const aba = { dividas: 'planejar', folego: 'planejar', relatorios: 'mais', conta: 'mais', fluxo: 'mais', dividir: 'mais' }[tela] || tela;
+  // Subtelas acendem a aba de onde se chega nelas (Hoje, Movimentos, Planejar, Mais). Fluxo e Dívidas moram em Planejar.
+  const aba = { dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
+  seloMovimentos();
   const el = $('#conteudo');
   const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais }[tela]();
   el.innerHTML = html;
+  // Animações de entrada só na troca de tela (ou na 1ª abertura), nunca a cada atualização dos dados.
+  if (entrar) {
+    entrar = false;
+    U.cascata(el);
+    el.classList.remove('entrando'); void el.offsetWidth; el.classList.add('entrando');
+    clearTimeout(render.t); render.t = setTimeout(() => el.classList.remove('entrando'), 2200);
+  }
   animarHero();
   if (tela !== 'dividas') dvParar();
   else { dvAtualizar(); dvConferirQuitadas(); }
 }
+let entrar = true;
+
+// Selo da aba Movimentos: contas vencidas ou que vencem em até 5 dias (as mesmas do "Precisa de você").
+function seloMovimentos() {
+  const s = $('#dock-selo'); if (!s || !usuario) return;
+  let n = 0;
+  try { n = itensPendentes(C.resumoMes(D, C.ymAtual()), { min: { s: 0 }, podeGastar: 1 }, null).filter((x) => x.pagar).length; } catch (e) { n = 0; }
+  s.hidden = !n;
+  s.textContent = n > 9 ? '9+' : String(n);
+  s.setAttribute('aria-label', plural(n, 'conta pendente', 'contas pendentes'));
+}
 
 function trocarTela(t) {
   tela = t;
+  entrar = true;
   render();
-  $('#conteudo').classList.remove('fade-in'); void $('#conteudo').offsetWidth; $('#conteudo').classList.add('fade-in');
   window.scrollTo({ top: 0 });
 }
 
+// Número herói: odômetro (cada dígito rola até o valor). A chave junta tela e posição para rolar do valor anterior.
 function animarHero() {
-  const el = $('.hero-val');
-  if (!el) return;
-  const alvo = Number(el.dataset.count);
-  const de = ultimoHero ?? 0;
-  ultimoHero = alvo;
-  if (ocultar || de === alvo || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const t0 = performance.now();
-  const passo = (t) => {
-    const p = Math.min(1, (t - t0) / 700);
-    const e = 1 - Math.pow(1 - p, 3);
-    el.textContent = fmt(de + (alvo - de) * e);
-    if (p < 1) requestAnimationFrame(passo);
-  };
-  requestAnimationFrame(passo);
+  $$('#conteudo [data-count]').forEach((el, i) => {
+    const v = Number(el.dataset.count);
+    U.odometro(el, el.dataset.texto || fmt(v), el.dataset.odo || `${tela}-${i}`, ocultar);
+  });
 }
 
 function tagVenc(x) {
@@ -1574,8 +1584,8 @@ function atualizarOlho() {
 function mudarMes(n) {
   ym = C.somarMes(ym, n);
   gerarRecorrentes();
+  entrar = true;
   render();
-  $('#conteudo').classList.remove('fade-in'); void $('#conteudo').offsetWidth; $('#conteudo').classList.add('fade-in');
 }
 
 // ---------------- Conta ----------------
@@ -1857,7 +1867,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=4.3');
+    const X = await import('./planilha.js?v=5.0');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
