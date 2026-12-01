@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.5';
-import * as C from './calc.js?v=5.0.5';
-import * as P from './planos.js?v=5.0.5';
-import * as L from './lock.js?v=5.0.5';
-import { interpretar, marcar } from './parser.js?v=5.0.5';
-import { icone } from './icons.js?v=5.0.5';
-import * as H from './hoje.js?v=5.0.5';
-import * as F from './folego.js?v=5.0.5';
-import * as V from './dividas.js?v=5.0.5';
-import * as U from './ui.js?v=5.0.5';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.6';
+import * as C from './calc.js?v=5.0.6';
+import * as P from './planos.js?v=5.0.6';
+import * as L from './lock.js?v=5.0.6';
+import { interpretar, marcar } from './parser.js?v=5.0.6';
+import { icone } from './icons.js?v=5.0.6';
+import * as H from './hoje.js?v=5.0.6';
+import * as F from './folego.js?v=5.0.6';
+import * as V from './dividas.js?v=5.0.6';
+import * as U from './ui.js?v=5.0.6';
 
-const VERSAO = '5.0.5';
+const VERSAO = '5.0.6';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1984,7 +1984,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.5');
+    const X = await import('./planilha.js?v=5.0.6');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2303,6 +2303,14 @@ function telaFluxo() {
   <p class="rodape">A previsão usa o saldo das suas contas, contas a pagar, entradas, recorrências, faturas (com assinaturas) e comissões. Mantenha os saldos conferidos para ela ficar precisa.</p>`;
 }
 
+const DICAS_DIV = {
+  'Fatura em atraso': 'Rotativo do cartão é o juro mais caro. Peça ao banco o parcelamento da fatura: costuma ter juro bem menor, e por lei os encargos do rotativo não passam de 100% da dívida.',
+  'Cheque especial': 'Cheque especial cobra até 8% ao mês. Se não der para cobrir logo, troque por um empréstimo pessoal ou consignado com taxa menor e use o dinheiro para zerar a conta.',
+  acordo: 'Acordo em dia não gera juro novo. Coloque as parcelas no débito automático ou num lembrete, e não use o cartão renegociado enquanto o acordo durar.',
+  'Conta vencida': 'Conta vencida tem multa de até 2% e juros de cerca de 1% ao mês. Pague antes das que têm corte de serviço ou negativação.',
+};
+const dicaDe = (d) => DICAS_DIV[d.tipo.startsWith('Parcelado') ? 'acordo' : d.tipo] || '';
+
 // "Seu plano, passo a passo": a ordem prática para sair das dívidas, com os números de hoje.
 function guiaDividas(ds, sim, aporte, minimo) {
   const r = C.resumoMes(D, C.ymAtual());
@@ -2350,13 +2358,7 @@ function guiaDividas(ds, sim, aporte, minimo) {
     }).join('');
   // Dicas só para os tipos de dívida que existem.
   const tipos = new Set(ds.map((d) => (d.tipo.startsWith('Parcelado') ? 'acordo' : d.tipo)));
-  const DICAS = {
-    'Fatura em atraso': 'Rotativo do cartão é o juro mais caro. Peça ao banco o parcelamento da fatura: costuma ter juro bem menor, e por lei os encargos do rotativo não passam de 100% da dívida.',
-    'Cheque especial': 'Cheque especial cobra até 8% ao mês. Se não der para cobrir logo, troque por um empréstimo pessoal ou consignado com taxa menor e use o dinheiro para zerar a conta.',
-    acordo: 'Acordo em dia não gera juro novo. Coloque as parcelas no débito automático ou num lembrete, e não use o cartão renegociado enquanto o acordo durar.',
-    'Conta vencida': 'Conta vencida tem multa de até 2% e juros de cerca de 1% ao mês. Pague antes das que têm corte de serviço ou negativação.',
-  };
-  const dicas = Object.keys(DICAS).filter((k) => tipos.has(k)).map((k) => `<div class="row"><div class="info"><div class="m">${DICAS[k]}</div></div></div>`).join('');
+  const dicas = Object.keys(DICAS_DIV).filter((k) => tipos.has(k)).map((k) => `<div class="row"><div class="info"><div class="m">${DICAS_DIV[k]}</div></div></div>`).join('');
   const extras = `${eSe ? `<div class="sec"><div class="sec-h"><h3>E se…</h3></div><div class="list g guia">${eSe}</div></div>` : ''}
   ${dicas ? `<div class="sec"><div class="sec-h"><h3>Dicas para as suas dívidas</h3></div><div class="list g guia">${dicas}</div></div>` : ''}`;
   return `<div class="sec"><div class="sec-h"><h3>Seu plano, passo a passo</h3></div>
@@ -2370,6 +2372,10 @@ function guiaDividas(ds, sim, aporte, minimo) {
 // ---------------- Dívidas interativas (v4.3) ----------------
 // Barra empilhada que encolhe mês a mês (uma cor por dívida), extra mensal com a nova data e a economia, e comemoração.
 let dvExtra = 0;
+let dvModo = null;   // aba de estratégia: null = a salva (avalanche/bola); 'minimo' só para ver
+let dvAberta = null; // dívida aberta na lista
+let dvQuandoAnt = '';
+const DV_MODOS = [['avalanche', 'Avalanche', 'Paga primeiro o juro mais caro. É a que economiza mais.'], ['bola', 'Bola de neve', 'Paga primeiro a menor dívida. Vitórias rápidas que motivam.'], ['minimo', 'Só mínimo', 'Só as parcelas e o mínimo de cada mês: o custo de não acelerar.']];
 let dvSel = null;
 let dvTocando = null;
 const dvReduz = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2394,7 +2400,6 @@ function dvBlocoHTML(ds, aporte, est) {
   const rot = cols.map((c) => { const m = C.somarMes(C.ymAtual(), c.k); return `<span class="${c.k === 0 || m.endsWith('-01') ? 'ano' : ''}">${c.k === 0 ? 'hoje' : C.nomeMes(m, true).slice(0, 3).toLowerCase()}</span>`; }).join('');
   const maxExtra = Math.max(1000, Math.ceil(aporte / 100) * 100);
   return `<section class="card g dv-card" data-topo="${Math.max(1, cols[0].total)}">
-    <div id="dv-hero"></div>
     <h3>Como a dívida encolhe</h3>
     <div class="fg-s">Uma cor por dívida; cada barra é o que falta no fim do mês. Toque num mês para ver o detalhe.</div>
     <div class="dv-graf">
@@ -2439,10 +2444,15 @@ function dvAtualizar() {
   });
   $('#dv-leg').style.visibility = dvExtra ? 'visible' : 'hidden';
   // Hero
-  const ganho = dvExtra && ef.meses > 0 ? ` · <span class="dv-ganho">${plural(ef.meses, 'mês', 'meses')} antes</span>` : '';
-  $('#dv-hero').innerHTML = `<div class="hero2 dv-hero" aria-live="polite"><span class="h2-lbl">Livre das dívidas em</span>
-    <span class="dv-big">${fgCap(dvMes(com.meses, true))}</span>
-    <span class="h2-sub">${plural(com.meses, 'mês', 'meses')} separando ${fmt(x.aporte + dvExtra)} por mês, com ${fmt(com.juros)} de juros${ganho}.</span></div>`;
+  const modo = dvModo || x.est;
+  const minimo = P.simular(ds, 0, x.est).minimo;
+  const simH = modo === 'minimo' ? P.simular(ds, minimo, x.est) : modo === x.est ? com : P.simular(ds, x.aporte + dvExtra, modo);
+  const porMes = modo === 'minimo' ? minimo : x.aporte + dvExtra;
+  const quando = simH.viavel ? `${C.nomeMes(C.somarMes(C.ymAtual(), simH.meses), true).toLowerCase()}/${C.somarMes(C.ymAtual(), simH.meses).slice(2, 4)}` : 'não fecha';
+  const novo = quando !== dvQuandoAnt; dvQuandoAnt = quando;
+  $('#dv-hero').innerHTML = `<div class="dv-topo" aria-live="polite"><span class="dv-lbl">Livre de dívidas em</span>
+    <span class="dv-janela"><span class="dv-quando ${novo ? 'troca' : ''}">${quando}</span></span>
+    <span class="dv-nums"><span><b>${fmt(porMes)}</b> por mês</span><span><b class="${modo === 'minimo' ? 'neg' : ''}">${fmt(simH.juros)}</b> em juros</span></span></div>`;
   // Marcas: onde cada dívida zera. Próximas umas das outras, empilham.
   const n = cols.length; const usados = []; const niveis = [];
   const pinos = ds.filter((d) => com.quitacao[d.id] && com.quitacao[d.id] < n).sort((a, b) => com.quitacao[a.id] - com.quitacao[b.id]).map((d) => {
@@ -2536,55 +2546,55 @@ function dvConferirQuitadas() {
     ['#c6f432', ...V.CORES], $('.dv-card') || $('#conteudo'), !ds.length), 400);
 }
 
+// Abas de estratégia com sublinhado que desliza; a lista na ordem de ataque abre a dica de cada dívida.
+function dvAbasHTML(modo) {
+  const i = DV_MODOS.findIndex(([k]) => k === modo);
+  return `<div class="dv-abas" role="tablist" aria-label="Estratégia">${DV_MODOS.map(([k, t]) => `<button role="tab" data-a="dv-modo" data-id="${k}" aria-selected="${k === modo}">${t}</button>`).join('')}<span class="dv-sub" style="transform:translateX(${i * 100}%)" aria-hidden="true"></span></div>
+    <p class="dv-explica" id="dv-explica">${DV_MODOS[i][2]}</p>`;
+}
+
+function dvListaHTML(ds, sim, modo) {
+  const mx = Math.max(1, ...ds.map((d) => d.saldo));
+  const ordem = [...sim.ordem, ...ds.map((d) => d.id).filter((id) => !sim.ordem.includes(id))];
+  return `<div class="dv-lista">${ordem.map((id, i) => {
+    const d = ds.find((x) => x.id === id); if (!d) return '';
+    const ab = dvAberta === id; const q = sim.quitacao[id];
+    const info = d.parcela ? `${d.restantes}x de ${fmt(d.parcela)}` : `${String(d.taxa).replace('.', ',')}% ao mês`;
+    return `<button class="dv-item" data-a="dv-abrir" data-id="${esc(id)}" aria-expanded="${ab}">
+      <span class="dv-i1"><span class="dv-n">${String(i + 1).padStart(2, '0')}</span><span class="dv-nome">${esc(d.nome)}</span><span class="dv-saldo">${fmt(d.saldo)}</span></span>
+      <span class="dv-barra"><span class="cresce-x ${i === 0 && modo !== 'minimo' ? 'primeira' : ''}" style="--d:${250 + i * 80}ms;width:${((d.saldo / mx) * 100).toFixed(1)}%"></span></span>
+      <span class="dv-i3"><span>${info}</span><span>${q ? `quita em <b>${C.nomeMes(C.somarMes(C.ymAtual(), q), true).toLowerCase()}/${C.somarMes(C.ymAtual(), q).slice(2, 4)}</b>` : ''}</span></span>
+      ${ab ? `<span class="dv-dica">${esc(dicaDe(d) || 'Mantenha em dia e siga a ordem do plano.')}<span data-a="dv-ver-plano">Ver plano →</span></span>` : ''}
+    </button>`;
+  }).join('')}</div>`;
+}
+
 function telaDividas() {
   const ds = P.listaDividas(D);
   const p = prefs();
   const estrategia = p.planoEstrategia || 'avalanche';
-  const totalD = C.soma(ds.map((d) => ({ valor: d.saldo })));
-  const jurosMes = ds.reduce((t, d) => t + (d.parcela ? 0 : (d.saldo * d.taxa) / 100), 0);
+  const modo = dvModo || estrategia;
   const base = P.simular(ds, 0, estrategia);
   const aporte = Number(p.planoValor) || Math.ceil((base.minimo * 1.3) / 50) * 50;
   const sim = P.simular(ds, aporte, estrategia);
-  const nomeDe = (id) => ds.find((d) => d.id === id)?.nome || id;
-  const quando = (n) => C.rotuloMes(C.somarMes(C.ymAtual(), n)).toLowerCase();
+  const simL = modo === 'minimo' ? P.simular(ds, base.minimo, estrategia) : modo === estrategia ? sim : P.simular(ds, aporte, modo);
   const fins = D.recorrentes.filter((r) => r.financiamento);
-  return `<button class="link" data-a="ir" data-id="planejar" style="margin:10px 4px">‹ Voltar</button>
-  <div class="card g">
-    <div class="lbl">📉 Plano de saída das dívidas</div>
-    <div class="stats" style="margin-top:8px">
-      <div><div class="lbl">Dívida total</div><div class="val neg">${fmt(totalD)}</div></div>
-      <div><div class="lbl">Juros por mês</div><div class="val warn">${fmt(jurosMes)}</div></div>
-      <div><div class="lbl">Dívidas</div><div class="val">${ds.length}</div></div>
-    </div>
-    ${jurosMes > 0 ? `<div class="aviso">Hoje você perde cerca de <b>${fmt(jurosMes)} por mês</b> (${fmt(jurosMes * 12)} por ano) só com juros das dívidas rotativas.</div>` : ''}
-  </div>
-  ${ds.length && sim.viavel ? dvBlocoHTML(ds, aporte, estrategia) : ''}
-  ${ds.length ? `<div class="sec"><div class="sec-h"><h3>Suas dívidas</h3></div><div class="list g">${ds.map((d) => `<div class="row">
-      <div class="ic" style="--c:${d.parcela ? '#60a5fa' : '#fb7185'}">${d.tipo === 'Financiamento' ? '🏠' : d.parcela ? '📆' : '🔥'}</div>
-      <div class="info"><div class="t">${esc(d.nome)}</div><div class="m">${esc(d.tipo)} · ${d.parcela ? `${d.restantes}x de ${fmt(d.parcela)}${d.juros ? ` · ${String(d.juros).replace('.', ',')}% a.m.` : ''}` : `juros ≈${d.taxa.toFixed(1).replace('.', ',')}% ao mês`}</div></div>
-      <div class="v neg">${fmt(d.saldo)}</div></div>`).join('')}</div></div>
-
-  <div class="sec"><div class="sec-h"><h3>Simulador</h3></div><div class="card g">
+  const jurosMes = ds.reduce((t, d) => t + (d.parcela ? 0 : (d.saldo * d.taxa) / 100), 0);
+  return `${subTopo('Planejar · Dívidas')}
+  ${ds.length ? `${sim.viavel ? '<div id="dv-hero"></div>' : `<div class="dv-topo"><span class="dv-lbl">Livre de dívidas em</span><span class="dv-janela"><span class="dv-quando neg">não fecha</span></span><span class="dv-nums"><span>${fmt(aporte)} por mês não cobre as parcelas e os juros. O mês mais pesado exige <b>${fmt(base.minimo)}</b>.</span></span></div>`}
+  ${dvAbasHTML(modo)}
+  ${dvListaHTML(ds, simL, modo)}
+  ${jurosMes > 0 ? `<p class="dv-perde">Hoje você perde cerca de <b>${fmt(jurosMes)} por mês</b> só com juros das dívidas rotativas.</p>` : ''}
+  ${sim.viavel ? dvBlocoHTML(ds, aporte, estrategia) : ''}
+  <div class="sec"><div class="sec-h"><h3>Quanto separo por mês</h3></div><div class="card g">
     <form id="f-plano">
-      <label>Quanto consigo separar por mês para as dívidas</label>
-      <input name="aporte" data-plano inputmode="decimal" value="${String(aporte).replace('.', ',')}" style="font-size:1.3rem;font-weight:700;text-align:center">
-      <label>Estratégia</label>
-      <div class="seg">
-        <label><input type="radio" name="estrategia" value="avalanche" data-plano ${estrategia === 'avalanche' ? 'checked' : ''}>🏔️ Avalanche</label>
-        <label><input type="radio" name="estrategia" value="bola" data-plano ${estrategia === 'bola' ? 'checked' : ''}>⛄ Bola de neve</label>
-      </div>
-      <div class="sub" style="margin-top:6px">${estrategia === 'avalanche' ? 'Avalanche: paga primeiro a dívida com o maior juro. É a que economiza mais.' : 'Bola de neve: paga primeiro a menor dívida. Dá vitórias rápidas e motiva.'}</div>
+      <label>Valor mensal para as dívidas</label>
+      <input name="aporte" data-plano inputmode="decimal" value="${String(aporte).replace('.', ',')}" class="dv-aporte">
+      <input type="hidden" name="estrategia" value="${estrategia}">
     </form>
-    ${sim.falta > 0 || (!sim.viavel && sim.meses >= 120) ? `<div class="aviso" style="border-color:rgba(251,113,133,.4)">⚠️ ${fmt(aporte)} por mês não cobre as parcelas e os juros. O mês mais pesado exige cerca de <b>${fmt(base.minimo)}</b>; com menos que isso, a dívida aumenta.</div>`
-      : `<div class="hstats" style="margin-top:14px">
-        <div><span>Livre das dívidas em</span><b>${sim.meses} ${sim.meses === 1 ? 'mês' : 'meses'}</b><small>${quando(sim.meses)}</small></div>
-        <div><span>Juros até lá</span><b>${fmt(sim.juros)}</b></div>
-        <div><span>Mínimo mensal</span><b>${fmt(base.minimo)}</b></div>
-      </div>
-      <div class="lbl-f" style="margin-top:16px;font-weight:600;color:var(--text)">Ordem de quitação</div>
-      <div class="list g">${sim.ordem.map((id, i) => `<div class="row"><div class="ic" style="--c:#c6f432">${i + 1}</div><div class="info"><div class="t">${esc(nomeDe(id))}</div><div class="m">quitada em ${quando(sim.quitacao[id])}</div></div></div>`).join('')}</div>`}
+    <div class="sub" style="margin-top:8px">O mês mais pesado exige cerca de ${fmt(base.minimo)}; com menos que isso, a dívida aumenta.</div>
   </div></div>
-  ${guiaDividas(ds, sim, aporte, base.minimo)}` : '<div class="vazio g" style="margin-top:12px"><span class="big">🎉</span>Nenhuma dívida cadastrada. Continue assim!</div>'}
+  <div id="dv-guia">${guiaDividas(ds, sim, aporte, base.minimo)}</div>` : '<div class="dv-topo"><span class="dv-lbl">Livre de dívidas</span><span class="dv-janela"><span class="dv-quando pos">já!</span></span><span class="dv-nums"><span>Nenhuma dívida cadastrada. Continue assim.</span></span></div>'}
 
   <div class="sec"><div class="sec-h"><h3>Financiamentos</h3><button data-a="novo-financiamento">+ Novo</button></div>
     ${fins.length ? fins.map((r) => { const i = P.infoFinanciamento(D, r); return `<button class="meta g" data-a="editar-financiamento" data-id="${r.id}">
@@ -3118,6 +3128,18 @@ const ACOES = {
   'dv-mes': (id) => { dvParar(); dvSel = Number(id); dvAtualizar(); dvFestejarMes(Number(id)); },
   'dv-extra': (id) => { dvExtra = Number(id); const r = $('#dv-extra'); if (r) r.value = dvExtra; dvAtualizar(); },
   'dv-tocar': () => dvTocar(),
+  'dv-modo': (id, el) => {
+    const i = DV_MODOS.findIndex(([k]) => k === id); if (i < 0) return;
+    dvModo = id; dvAberta = null;
+    $$('.dv-abas [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+    const sub = $('.dv-sub'); if (sub) sub.style.transform = `translateX(${i * 100}%)`;
+    $('#dv-explica').textContent = DV_MODOS[i][2];
+    dvAtualizar();
+    // Depois que o sublinhado desliza: avalanche e bola de neve ficam salvas no plano; "só mínimo" é só para ver.
+    setTimeout(() => { if (id !== 'minimo' && id !== (prefs().planoEstrategia || 'avalanche')) salvarPrefs({ planoEstrategia: id }); else render(); }, U.reduz() ? 0 : 420);
+  },
+  'dv-abrir': (id, el) => { if (el && el.closest && el !== el.closest('[data-a="dv-abrir"]')) return; dvAberta = dvAberta === id ? null : id; render(); },
+  'dv-ver-plano': () => $('#dv-guia')?.scrollIntoView({ behavior: U.reduz() ? 'auto' : 'smooth' }),
   'dv-usar': () => {
     const { aporte } = dvCtx(); const antes = prefs().planoValor; const novo = aporte + dvExtra;
     dvExtra = 0; salvarPrefs({ planoValor: novo });
