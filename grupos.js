@@ -112,3 +112,45 @@ export function tituloGrupo(g, eu) {
   const outro = (g.membros || []).find((u) => u !== eu);
   return (outro && g.nomes && g.nomes[outro]) || g.nome || 'Nova pessoa';
 }
+
+// Gasto dividido com data de acerto (v5.6): o dinheiro que muda de mão vira lançamento meu no dia do acerto.
+// Por gasto com `acertoEm`: líquido = o que paguei − a minha parte. Negativo → conta a pagar; positivo → entrada.
+// Quitação em ordem de data (gastos sem acertoEm também consomem, por serem mais antigos):
+//   dívidas cobertas = o que paguei em acertos + compensação; créditos cobertos = o que recebi + compensação,
+//   onde compensação = min(total que devo, total que me devem) (um abate o outro sem Pix).
+// Devolve [{ id, gastoId, tipo: 'conta'|'entrada', valor, data, descricao, categoria, acertado, acertadoEm }].
+export function lancamentosAcerto(gid, gastos, acertos, eu) {
+  const itens = gastos.map((g) => {
+    const liq = cent((g.pagadores || {})[eu]) - cent((g.partes || {})[eu]);
+    return { g, liq, data: g.acertoEm || g.data || '' };
+  }).filter((x) => x.liq !== 0).sort((a, b) => a.data.localeCompare(b.data) || String(a.g.id).localeCompare(String(b.g.id)));
+  const deve = itens.filter((x) => x.liq < 0).reduce((t, x) => t - x.liq, 0);
+  const temRec = itens.filter((x) => x.liq > 0).reduce((t, x) => t + x.liq, 0);
+  const comp = Math.min(deve, temRec);
+  const meus = acertos.filter((a) => a.de === eu).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const recs = acertos.filter((a) => a.para === eu).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  // Data em que o acumulado dos acertos alcança `alvo` (descontada a compensação); sem acerto, a data do próprio item.
+  const quando = (lista, alvo, padrao) => { let s = comp; for (const a of lista) { if (s >= alvo) break; s += cent(a.valor); if (s >= alvo) return a.data || padrao; } return padrao; };
+  const cob = { conta: comp + meus.reduce((t, a) => t + cent(a.valor), 0), entrada: comp + recs.reduce((t, a) => t + cent(a.valor), 0) };
+  const acum = { conta: 0, entrada: 0 };
+  const out = [];
+  itens.forEach(({ g, liq, data }) => {
+    const tipo = liq < 0 ? 'conta' : 'entrada';
+    acum[tipo] += Math.abs(liq);
+    if (!g.acertoEm) return;
+    const acertado = acum[tipo] <= cob[tipo];
+    out.push({
+      id: `ac_${gid}_${g.id}`, gastoId: g.id, tipo, valor: real(Math.abs(liq)), data, descricao: g.descricao || 'Gasto dividido', categoria: g.categoria || 'Outros',
+      acertado, acertadoEm: acertado ? quando(tipo === 'conta' ? meus : recs, acum[tipo], data) : null,
+    });
+  });
+  return out;
+}
+
+// A minha parte de um gasto que pesa nos relatórios como gasto dividido: com data de acerto, o que eu devo
+// já vira conta a pagar (no mês do acerto), então aqui fica só o que eu mesmo paguei da minha parte.
+export function minhaParteRelatorio(g, eu) {
+  const parte = Number((g.partes || {})[eu]) || 0;
+  if (!g.acertoEm) return parte;
+  return real(Math.min(cent(parte), cent((g.pagadores || {})[eu])));
+}
