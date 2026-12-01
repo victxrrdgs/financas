@@ -1313,7 +1313,7 @@ function testarSemana() { Logger.log(resumoSemanal()); Logger.log(textoAvisos())
 // O token é o ID token do Firebase (conferido no Google); a chave GEMINI_KEY fica só aqui.
 // Só totais agregados chegam aqui (sem nomes de lugares, pessoas ou contas).
 var FIREBASE_API_KEY = 'AIzaSyCBe48wnkRjWG5ScCw1pVWxFQsF1Ch_UOs'; // chave pública do app web (está no firebase-config.js)
-var MODELOS_IA = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+var MODELOS_IA = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']; // os 2.x foram desligados pelo Google
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function uidDoToken(tk) {
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(tk || '') }), headers: { Referer: 'https://victxrrdgs.github.io/financas/' }, muteHttpExceptions: true }); // a chave pode ter restrição de site
@@ -1327,6 +1327,7 @@ function chamarGemini(sistema, texto) {
   var ultimo = '';
   for (var i = 0; i < MODELOS_IA.length; i++) {
     var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODELOS_IA[i] + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': chave }, payload: corpo, muteHttpExceptions: true });
+    if (r.getResponseCode() === 503 || r.getResponseCode() === 429) { Utilities.sleep(1500); r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODELOS_IA[i] + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': chave }, payload: corpo, muteHttpExceptions: true }); }
     if (r.getResponseCode() === 200) {
       var c = (JSON.parse(r.getContentText()).candidates || [])[0];
       var t = c && c.content && (c.content.parts || []).map(function (p) { return p.thought ? '' : (p.text || ''); }).join('').trim();
@@ -1335,7 +1336,7 @@ function chamarGemini(sistema, texto) {
     ultimo = r.getResponseCode() + ' ' + r.getContentText().slice(0, 150);
     console.log('gemini ' + MODELOS_IA[i] + ': ' + ultimo);
   }
-  throw new Error('Gemini sem resposta (' + ultimo.slice(0, 60) + ')');
+  throw new Error(/^(503|429)/.test(ultimo) ? 'o Gemini está sobrecarregado agora, tente de novo em alguns minutos' : 'Gemini sem resposta (' + ultimo.slice(0, 60) + ')');
 }
 function respostaIA(conteudo) {
   try {
