@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.4';
-import * as C from './calc.js?v=5.0.4';
-import * as P from './planos.js?v=5.0.4';
-import * as L from './lock.js?v=5.0.4';
-import { interpretar, marcar } from './parser.js?v=5.0.4';
-import { icone } from './icons.js?v=5.0.4';
-import * as H from './hoje.js?v=5.0.4';
-import * as F from './folego.js?v=5.0.4';
-import * as V from './dividas.js?v=5.0.4';
-import * as U from './ui.js?v=5.0.4';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.5';
+import * as C from './calc.js?v=5.0.5';
+import * as P from './planos.js?v=5.0.5';
+import * as L from './lock.js?v=5.0.5';
+import { interpretar, marcar } from './parser.js?v=5.0.5';
+import { icone } from './icons.js?v=5.0.5';
+import * as H from './hoje.js?v=5.0.5';
+import * as F from './folego.js?v=5.0.5';
+import * as V from './dividas.js?v=5.0.5';
+import * as U from './ui.js?v=5.0.5';
 
-const VERSAO = '5.0.4';
+const VERSAO = '5.0.5';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1984,7 +1984,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.4');
+    const X = await import('./planilha.js?v=5.0.5');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2096,16 +2096,20 @@ function miniGrafico(serie, alto = 46) {
 let fgVaga = null;
 let fgCorte = 0;
 let fgSel = null;
+let fgExtra = 0;
+let fgCarregado = false; // o plano salvo (prefs.folegoPlano) entra uma vez por sessão
 let fgSalario = null; // rascunho do campo enquanto digita (salva ao sair do campo)
 const fgMes = (m, longo) => (longo ? `${C.nomeMes(m).toLowerCase()} de ${m.slice(0, 4)}` : C.nomeMes(m, true).toLowerCase());
 const fgSal = () => (fgSalario ?? (Number(prefs().salarioEsperado) || 0));
-const fgCalc = (cen = {}) => F.folego(D, { comissoes: modCom(), salario: fgSal(), vaga: fgVaga, corte: fgCorte, ...cen });
+const fgCalc = (cen = {}) => F.folego(D, { comissoes: modCom(), salario: fgSal(), vaga: fgVaga, corte: fgCorte, extra: fgExtra, ...cen });
+// Cabeçalho das subtelas de Planejar: ← redondo + rótulo.
+const subTopo = (rot, volta = 'planejar') => `<div class="sub-topo"><button class="ico-volta" data-a="ir" data-id="${volta}" aria-label="Voltar">←</button><span class="cap">${rot}</span></div>`;
 const fgCap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const fgDura = (r) => (r.acaba === -1 ? `mais de ${F.HORIZONTE} meses` : r.acaba === 0 ? 'falta já neste mês' : plural(r.acaba, 'mês', 'meses'));
 
 // Linha tocável na Hoje e card na Planejar: sempre o cenário real (sem vaga e sem corte).
 function fgResumo() {
-  const r = fgCalc({ vaga: null, corte: 0 });
+  const r = fgCalc({ vaga: null, corte: 0, extra: 0 });
   const quando = r.acaba === -1 ? `O saldo não fica negativo até ${fgMes(r.meses[F.HORIZONTE - 1].ym, true)}`
     : r.acaba === 0 ? `Faltam ${fmt(-r.meses[0].fim)} no fim de ${fgMes(r.meses[0].ym)}` : `Até ${fgMes(r.meses[r.acaba - 1].ym, true)}`;
   return { r, quando };
@@ -2116,14 +2120,19 @@ function fgLinhaHoje() {
 }
 
 function telaFolego() {
+  if (!fgCarregado) {
+    fgCarregado = true;
+    const pl = prefs().folegoPlano;
+    if (pl) { fgVaga = pl.vaga ?? null; fgCorte = Number(pl.corte) || 0; fgExtra = Number(pl.extra) || 0; }
+  }
   const r = fgCalc();
   const sal = fgSal();
   const chips = [['', 'sem vaga'], ...Array.from({ length: F.HORIZONTE }, (_, k) => [String(k), k === 0 ? 'já' : String(k)])];
   const maxCorte = Math.ceil(Math.max(r.diaADiaBase, 1000) / 100) * 100;
-  return `<button class="link" data-a="ir" data-id="planejar" style="margin:10px 4px">‹ Voltar</button>
+  return `${subTopo('Planejar · Fôlego')}
   <div id="fg-vivo">${fgVivoHTML(r)}</div>
-  <section class="card g fg-ctl">
-    <h3>E se…</h3>
+  <section class="fg-ctl">
+    <div class="cap">E se…</div>
     <div class="fg-c">
       <div class="fg-ch"><b>A vaga demorar</b><output id="fg-o-vaga">${fgVagaTxt(r)}</output></div>
       <small>A partir desse mês entra o salário e o seguro-desemprego para.</small>
@@ -2132,17 +2141,31 @@ function telaFolego() {
       <div class="fg-ef" id="fg-ef-vaga">${fgEfeito(r, 'vaga')}</div>
     </div>
     <div class="fg-c">
-      <div class="fg-ch"><b>Eu gastar menos</b><output id="fg-o-corte">${fmt(fgCorte)}/mês</output></div>
+      <div class="fg-ch"><b>Eu gastar menos por mês</b><output id="fg-o-corte">${fmt(fgCorte)}</output></div>
       <small>Hoje o dia a dia fica em ${fmt(r.diaADiaBase)}/mês (média de 3 meses). Vale também cancelar uma assinatura.</small>
       <input type="range" id="fg-corte" min="0" max="${maxCorte}" step="50" value="${fgCorte}" aria-label="Quanto gastar a menos por mês">
       <div class="fg-ef" id="fg-ef-corte">${fgEfeito(r, 'corte')}</div>
     </div>
+    <div class="fg-c">
+      <div class="fg-ch"><b>Entrar um dinheiro extra</b><output id="fg-o-extra">${fmt(fgExtra)}</output></div>
+      <small>Uma vez só, neste mês: um bico, uma venda, a restituição.</small>
+      <input type="range" id="fg-extra" min="0" max="5000" step="250" value="${fgExtra}" aria-label="Dinheiro extra que entra uma vez">
+      <div class="fg-ef" id="fg-ef-extra">${fgEfeito(r, 'extra')}</div>
+    </div>
+    <button class="btn primary big" data-a="fg-salvar">Salvar como meu plano</button>
+    <p class="fg-salvo" id="fg-salvo">${fgSalvoTxt()}</p>
   </section>
   <section class="card g fg-expl">
     <h3>De onde vem a conta</h3>
     <p>Começa com o <b>saldo das carteiras hoje</b>. Cada mês soma as <b>entradas previstas</b> (o seguro-desemprego até a última parcela e o salário, se você marcar a vaga) e tira as <b>contas em aberto e fixas</b>, as <b>faturas</b> com as parcelas e assinaturas, e o <b>dia a dia</b> pela média dos 3 meses anteriores. Dívidas parceladas saem da conta quando a última parcela passa.</p>
   </section>`;
 }
+
+const fgSalvoTxt = () => {
+  const pl = prefs().folegoPlano; if (!pl) return '';
+  const p = [pl.vaga !== null && pl.vaga !== undefined ? `vaga em ${plural(pl.vaga, 'mês', 'meses')}` : 'sem vaga', pl.corte ? `${fmt(pl.corte)} a menos/mês` : '', pl.extra ? `${fmt(pl.extra)} extra` : ''].filter(Boolean);
+  return `Seu plano salvo: ${p.join(' · ')}. Ele abre aqui da próxima vez.`;
+};
 
 function fgVagaTxt(r) {
   if (fgVaga === null) return 'sem vaga';
@@ -2153,8 +2176,9 @@ function fgVagaTxt(r) {
 function fgEfeito(r, qual) {
   if (qual === 'vaga' && fgVaga === null) return '';
   if (qual === 'corte' && !fgCorte) return '';
+  if (qual === 'extra' && !fgExtra) return '';
   if (qual === 'vaga' && !fgSal()) return '<span class="fraco">Informe o salário para ver o efeito.</span>';
-  const sem = fgCalc(qual === 'vaga' ? { vaga: null } : { corte: 0 });
+  const sem = fgCalc(qual === 'vaga' ? { vaga: null } : qual === 'extra' ? { extra: 0 } : { corte: 0 });
   if (sem.acaba === r.acaba) {
     if (r.volta >= 0 && r.volta !== sem.volta) return `Ainda falta em ${fgMes(r.meses[r.acaba].ym)}, mas o saldo <b>volta ao positivo em ${fgMes(r.meses[r.volta].ym)}</b>${sem.volta >= 0 ? ` (sem isso, em ${fgMes(sem.meses[sem.volta].ym)})` : ''}.`;
     const k = F.HORIZONTE - 1;
@@ -2167,25 +2191,26 @@ function fgEfeito(r, qual) {
 function fgVivoHTML(r) {
   const n = r.meses.length;
   const k0 = fgSel ?? (r.acaba >= 0 ? r.acaba : 0);
-  let val; let cls = ''; let suf; let sub;
-  if (r.acaba === -1) { val = `${F.HORIZONTE}+`; cls = 'ok'; suf = 'meses'; sub = fgVaga !== null ? `Com a vaga em ${fgMes(r.meses[fgVaga].ym, true)}, o saldo não fica negativo nos próximos ${F.HORIZONTE} meses.` : `O saldo não fica negativo nos próximos ${F.HORIZONTE} meses.`; }
-  else if (r.acaba === 0) { val = '0'; cls = 'neg'; suf = 'meses'; sub = `Já no fim de ${fgMes(r.meses[0].ym, true)} <span class="neg">faltam ${fmt(-r.meses[0].fim)}</span>.`; }
-  else { val = String(r.acaba); suf = r.acaba === 1 ? 'mês' : 'meses'; sub = `Dá até <b>${fgMes(r.meses[r.acaba - 1].ym, true)}</b>. No fim de ${fgMes(r.meses[r.acaba].ym)} <span class="neg">faltam ${fmt(-r.meses[r.acaba].fim)}</span>.`; }
-  if (r.acaba >= 0 && r.volta >= 0) sub += ` Volta ao positivo em ${fgMes(r.meses[r.volta].ym, true)}.`;
+  // Número gigante (odômetro) + "meses, até o fim de <mês>"
+  const val = r.acaba === -1 ? `${F.HORIZONTE}+` : String(r.acaba);
+  const cls = r.acaba === 0 ? 'neg' : '';
+  let sub = r.acaba === -1 ? `sem faltar até ${fgMes(r.meses[F.HORIZONTE - 1].ym, true)}` : r.acaba === 0 ? `<span class="neg">já falta em ${fgMes(r.meses[0].ym)}</span>` : `até o fim de ${fgMes(r.meses[r.acaba - 1].ym, true)}`;
+  if (r.acaba >= 0 && r.volta >= 0) sub += `; volta ao positivo em ${fgMes(r.meses[r.volta].ym)}`;
   const aviso = r.seguroSemFim
     ? '<div class="aviso fg-aviso">O seguro-desemprego está cadastrado sem data de fim, então a conta supõe que ele não para. <button class="link" data-a="recorrencias">Encerrar na última parcela</button></div>' : '';
   // Régua: barras do saldo no fim de cada mês; o zero sobe quando há falta
-  const H0 = 150;
+  const H0 = 136;
   const mx = Math.max(1, ...r.meses.map((x) => x.fim));
   const mn = Math.min(0, ...r.meses.map((x) => x.fim));
   const z = H0 * (mn < 0 ? Math.min(0.45, -mn / (mx - mn)) : 0);
   const eP = (H0 - z) / mx; const eN = mn < 0 ? z / -mn : 0;
   const barras = r.meses.map((x, k) => {
     const h = x.fim >= 0 ? Math.max(2, x.fim * eP) : Math.max(2, -x.fim * eN);
-    const bar = x.fim >= 0 ? `<i class="p" style="bottom:${z.toFixed(1)}px;height:${h.toFixed(1)}px"></i>` : `<i class="n" style="bottom:${(z - h).toFixed(1)}px;height:${h.toFixed(1)}px"></i>`;
+    const rot = x.fim >= 0 ? (x.fim >= 1000 ? `${(x.fim / 1000).toFixed(1).replace('.', ',')}k` : String(Math.round(x.fim))) : 'falta';
+    const bar = x.fim >= 0 ? `<i class="p cresce-y" style="--d:${k * 50}ms;bottom:${z.toFixed(1)}px;height:${h.toFixed(1)}px"></i><em style="bottom:${(z + h + 3).toFixed(1)}px">${ocultar ? '•' : rot}</em>` : `<i class="n cresce-y" style="--d:${k * 50}ms;bottom:${(z - h).toFixed(1)}px;height:${h.toFixed(1)}px"></i><em class="neg" style="bottom:${(z + 3).toFixed(1)}px">falta</em>`;
     return `<button class="fg-mes ${k === k0 ? 'sel' : ''}" data-a="fg-mes" data-id="${k}" aria-pressed="${k === k0}" aria-label="${fgMes(x.ym, true)}: saldo de ${fmt(x.fim)} no fim do mês">${bar}</button>`;
   }).join('');
-  const rot = r.meses.map((x) => (x.ym.endsWith('-01') ? `<span class="ano">jan<small>'${x.ym.slice(2, 4)}</small></span>` : `<span>${C.nomeMes(x.ym, true).slice(0, 3).toLowerCase()}</span>`)).join('');
+  const rot = r.meses.map((x) => (x.ym.endsWith('-01') ? `<span class="ano ${x.fim < 0 ? 'neg' : ''}">jan<small>'${x.ym.slice(2, 4)}</small></span>` : `<span class="${x.fim < 0 ? 'neg' : ''}">${C.nomeMes(x.ym, true).slice(0, 3).toLowerCase()}</span>`)).join('');
   // Marcas acima das barras; quando ficam a menos de 3 meses uma da outra, a seguinte sobe um degrau.
   const marcas = [];
   if (r.acaba > 0) marcas.push([r.acaba, 'fim', 'acaba']);
@@ -2214,23 +2239,27 @@ function fgVivoHTML(r) {
     ${x.corte ? lin('Gastando menos', x.corte, '+') : ''}
     <div class="fg-tot"><span>Saldo no fim</span><span class="${x.fim < 0 ? 'neg' : ''}">${fmt(x.fim)}</span></div>
   </div>`;
-  return `<div class="hero2 fg-hero" aria-live="polite">
-    <span class="h2-lbl">Seu dinheiro dura</span>
-    <span class="h2-linha"><span class="hero-val ${cls}">${val}</span><span class="h2-suf">${suf}</span></span>
-    <span class="h2-sub">${sub}</span>
+  const b0 = fgCalc({ vaga: null, corte: 0, extra: 0 });
+  const dif = F.mesesQueDura(r) - F.mesesQueDura(b0);
+  const ajustes = fgVaga === null && !fgCorte && !fgExtra ? 'nenhum' : dif === 0 ? '±0' : `${dif > 0 ? '+' : '−'}${plural(Math.abs(dif), 'mês', 'meses')}`;
+  return `<div class="fg-hero" aria-live="polite">
+    <h1>Sem renda nova, seu dinheiro dura</h1>
+    <div class="fg-dura"><span class="hero-val fg-n ${cls}" data-count="0" data-texto="${val}" data-odo="fg-meses">${val}</span><span class="fg-suf">${val === '1' ? 'mês' : 'meses'}<small>${sub}</small></span></div>
   </div>
   ${aviso}
-  <section class="card g fg-card">
-    <h3>Mês a mês</h3>
-    <div class="fg-s">Saldo no fim de cada mês. Toque num mês para ver a conta.</div>
+  <section class="fg-card">
     <div class="fg-regua">
       <div class="fg-pinos" style="height:${altPinos}px">${pinos.join('')}</div>
       <div class="fg-barras" style="grid-template-columns:repeat(${n},1fr)" role="group" aria-label="Saldo no fim de cada mês">${barras}<span class="fg-zero" style="bottom:${z.toFixed(1)}px"></span></div>
       <div class="fg-rot" style="grid-template-columns:repeat(${n},1fr)">${rot}</div>
     </div>
-    <div class="hj-leg"><span><i style="background:var(--lime)"></i>sobra</span><span><i style="background:var(--red)"></i>falta</span>${r.ultimoSeguro >= 0 && !r.seguroSemFim ? '<span><i style="background:var(--amber)"></i>último seguro</span>' : ''}</div>
-    ${det}
-  </section>`;
+  </section>
+  <div class="fg-tres">
+    <div class="mini-card"><b>${fmt(r.saldo0).replace(',00', '')}</b><span>guardado hoje</span></div>
+    <div class="mini-card"><b>${r.ultimoSeguro >= 0 && !r.seguroSemFim ? fgMes(r.meses[r.ultimoSeguro].ym) : '—'}</b><span>última parcela do seguro</span></div>
+    <div class="mini-card"><b class="${dif > 0 ? 'pos' : dif < 0 ? 'neg' : ''}">${ajustes}</b><span>com os ajustes</span></div>
+  </div>
+  <section class="card g fg-detcard">${det}</section>`;
 }
 
 // Atualiza só a parte de cima e os textos dos controles, para não perder o arrasto do controle nem o foco do campo.
@@ -2238,8 +2267,11 @@ function fgAtualizar() {
   const v = $('#fg-vivo'); if (!v) return;
   const r = fgCalc();
   v.innerHTML = fgVivoHTML(r);
+  animarHero();
   $('#fg-o-vaga').textContent = fgVagaTxt(r);
-  $('#fg-o-corte').textContent = `${fmt(fgCorte)}/mês`;
+  $('#fg-o-corte').textContent = fmt(fgCorte);
+  $('#fg-o-extra').textContent = fmt(fgExtra);
+  $('#fg-ef-extra').innerHTML = fgEfeito(r, 'extra');
   $('#fg-ef-vaga').innerHTML = fgEfeito(r, 'vaga');
   $('#fg-ef-corte').innerHTML = fgEfeito(r, 'corte');
   $$('[data-a="fg-vaga"]').forEach((b) => b.setAttribute('aria-pressed', String(String(fgVaga ?? '') === b.dataset.id)));
@@ -3076,6 +3108,12 @@ const ACOES = {
   'hj-reserva': (id) => { salvarPrefs({ reserva: Math.max(0, (Number(prefs().reserva) || 0) + Number(id)) }); },
   'hj-todas': () => { hjTodas = !hjTodas; render(); },
   'fg-vaga': (id) => { fgVaga = id === '' ? null : Number(id); fgAtualizar(); if (fgVaga !== null && !fgSal()) $('#fg-sal')?.focus(); },
+  'fg-salvar': () => {
+    const antes = prefs().folegoPlano || null;
+    salvarPrefs({ folegoPlano: { vaga: fgVaga, corte: fgCorte, extra: fgExtra } });
+    setTimeout(() => { const e = $('#fg-salvo'); if (e) e.textContent = fgSalvoTxt(); }, 50);
+    toast('Plano salvo', () => salvarPrefs({ folegoPlano: antes }));
+  },
   'fg-mes': (id) => { fgSel = fgSel === Number(id) ? null : Number(id); fgAtualizar(); },
   'dv-mes': (id) => { dvParar(); dvSel = Number(id); dvAtualizar(); dvFestejarMes(Number(id)); },
   'dv-extra': (id) => { dvExtra = Number(id); const r = $('#dv-extra'); if (r) r.value = dvExtra; dvAtualizar(); },
@@ -3240,6 +3278,7 @@ function ligarEventos() {
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'fg-corte') { fgCorte = Number(e.target.value) || 0; fgAtualizar(); }
+    if (e.target.id === 'fg-extra') { fgExtra = Number(e.target.value) || 0; fgAtualizar(); }
     if (e.target.id === 'dv-extra') { dvExtra = Number(e.target.value) || 0; dvAtualizar(); }
     if (e.target.id === 'fg-sal') { const v = C.parseValor(e.target.value); fgSalario = v > 0 ? v : 0; fgAtualizar(); }
   });

@@ -1,6 +1,6 @@
 // "Quantos meses eu aguento" (v4.2): saldo mês a mês até o dinheiro acabar.
 // Funções puras: recebem os dados e devolvem objetos; o HTML fica no app.js.
-import * as C from './calc.js?v=5.0.4';
+import * as C from './calc.js?v=5.0.5';
 
 export const HORIZONTE = 12;
 const SEGURO = /seguro[\s-]*desemprego/i;
@@ -37,9 +37,9 @@ function assinaturasNaFatura(D, card, fym) {
     .reduce((t, r) => t + (Number(r.valor) || 0), 0);
 }
 
-// opts: { vaga: meses até a vaga (0 = já neste mês) ou null, salario, corte (R$/mês a menos de gasto), comissoes }
+// opts: { vaga: meses até a vaga (0 = já neste mês) ou null, salario, corte (R$/mês a menos de gasto), extra (dinheiro que entra uma vez, neste mês), comissoes }
 export function folego(D, opts = {}) {
-  const { vaga = null, salario = 0, corte = 0, comissoes = false } = opts;
+  const { vaga = null, salario = 0, corte = 0, extra = 0, comissoes = false } = opts;
   const hoje = C.hojeISO();
   const ym0 = C.ymAtual();
   const yms = Array.from({ length: HORIZONTE }, (_, k) => C.somarMes(ym0, k));
@@ -93,6 +93,7 @@ export function folego(D, opts = {}) {
   const saldo0 = s;
   meses.forEach((x, k) => {
     if (comVaga(k)) x.salario = Number(salario) || 0;
+    x.extra = k === 0 ? C.r2(Math.max(0, Number(extra) || 0)) : 0;
     const fr = k === 0 ? resto : 1;
     x.diaADia = C.r2(base * fr);
     const soma = (l) => C.r2(l.reduce((t, e) => t + e.v, 0));
@@ -101,7 +102,7 @@ export function folego(D, opts = {}) {
     x.corte = C.r2(Math.min(Math.max(0, Number(corte) || 0) * fr, x.totalContas + x.totalFaturas + x.diaADia));
     x.seguro = C.r2(x.seguro);
     x.ini = C.r2(s);
-    s = C.r2(s + x.totalEntradas + x.seguro + x.salario - x.totalContas - x.totalFaturas - x.diaADia + x.corte);
+    s = C.r2(s + x.totalEntradas + x.extra + x.seguro + x.salario - x.totalContas - x.totalFaturas - x.diaADia + x.corte);
     x.fim = s;
   });
 

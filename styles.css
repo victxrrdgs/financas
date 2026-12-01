@@ -926,3 +926,37 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .pl-mt { display: block; font-size: 16px; margin-top: 4px; }
 .pl-meta b { font-size: 22px; font-weight: 300; letter-spacing: -.04em; }
 .meta { border-radius: var(--r); }
+
+/* ----- Animada R5: Fôlego (e cabeçalho das subtelas) ----- */
+.sub-topo { display: flex; align-items: center; gap: 12px; padding: 12px 0 4px; }
+.ico-volta { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-hi); display: grid; place-items: center; font-size: 16px; flex: none; }
+.fg-hero { padding: 14px 4px 0; }
+.fg-hero h1 { margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -.05em; line-height: 1.1; }
+.fg-dura { display: flex; align-items: flex-end; gap: 12px; margin-top: 14px; }
+.fg-n { font-size: 120px !important; letter-spacing: -.07em; }
+.fg-suf { font-size: 22px; font-weight: 300; padding-bottom: 14px; }
+.fg-suf small { display: block; font-size: 15px; color: var(--muted); margin-top: 2px; }
+.fg-card { margin-top: 14px; }
+.fg-barras { height: 150px; border-bottom: 1px solid var(--line-hi); }
+.fg-mes i { border-radius: 6px 6px 2px 2px; transition: height .7s var(--ease), bottom .7s var(--ease); }
+.fg-mes i.p { background: #fff; }
+.fg-mes i.n { background: transparent; border: 1px solid var(--red); }
+.fg-mes em { position: absolute; left: -4px; right: -4px; text-align: center; font: 500 9px Geist, sans-serif; color: var(--text-2); font-style: normal; transition: bottom .7s var(--ease); white-space: nowrap; }
+.fg-mes em.neg { color: var(--red); }
+.fg-rot span { font-family: Geist, sans-serif; color: var(--muted); }
+.fg-rot span.neg { color: var(--red); }
+.fg-zero { display: none; }
+.fg-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.fg-tres .mini-card { padding: 12px; }
+.fg-tres .mini-card b { font-size: 20px; font-weight: 300; margin: 0; }
+.fg-tres .mini-card span { font: 400 11px Geist, sans-serif; text-transform: none; letter-spacing: 0; margin-top: 4px; }
+.fg-detcard { margin-top: 12px; }
+.fg-detcard .fg-det { margin-top: 0; border-top: 0; padding-top: 0; }
+.fg-ctl { margin-top: 22px; }
+.fg-c { border-top-color: var(--line); }
+.fg-ch b { font-weight: 400; }
+.fg-ef { color: var(--text-2); }
+.fg-ef b { color: var(--lime); }
+.fg-salvo { margin: 10px 4px 0; font-size: 12px; color: var(--muted); min-height: 1em; }
+.fg-ctl .btn.big { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .fg-mes i, .fg-mes em { transition: none; } }

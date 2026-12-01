@@ -135,6 +135,10 @@ test('fôlego: cortar gastos e conseguir a vaga empurram o fim', () => {
   assert.equal(corte.meses[5].fim, C.r2(base.meses[5].fim + 2500));
   assert.equal(corte.acaba, 8);                  // saldo no fim: 2000, 1000, 0 (ainda não falta), −1000
   assert.ok(F.folego(D, { corte: 5000 }).meses[5].corte <= 1500); // não corta mais do que o mês gasta
+  const extra = F.folego(D, { extra: 1000 });     // dinheiro extra entra uma vez, no mês atual
+  assert.equal(extra.meses[0].extra, 1000);
+  assert.equal(extra.meses[5].extra, 0);
+  assert.equal(extra.meses[5].fim, C.r2(base.meses[5].fim + 1000));
   const vaga = F.folego(D, { vaga: 2, salario: 3000 });
   assert.equal(vaga.meses[2].seguro, 0);        // com a vaga o seguro para
   assert.equal(vaga.meses[2].salario, 3000);
