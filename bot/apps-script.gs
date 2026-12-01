@@ -235,6 +235,7 @@ function doPost(e) {
     return pagina('<h2>Conectado ✅</h2><p>Agora toque no link e depois em <b>Iniciar</b> no Telegram:</p><p><a target="_blank" style="font-size:18px" href="https://t.me/' + BOT_USER + '?start=' + codigoPareamento() + '">Abrir @' + BOT_USER + '</a></p>');
   }
   if (e.postData && /^\{"ia"/.test(e.postData.contents || '')) return respostaIA(e.postData.contents);
+  if (e.postData && /^\{"of"/.test(e.postData.contents || '')) return rotaOpenFinance(e.postData.contents);
   if (e.parameter && e.parameter.n) { try { receberNotificacao(e); } catch (err) { console.log('notificação: ' + err.message); } return ok; }
   console.log('doPost: tem k=' + !!(e.parameter && e.parameter.k) + ' | k confere=' + (e.parameter && e.parameter.k === PROPS.getProperty('SEGREDO')));
   if (!e.parameter || e.parameter.k !== PROPS.getProperty('SEGREDO')) return ok;
@@ -311,6 +312,88 @@ function testarPluggy() {
   });
   Logger.log(JSON.stringify(res));
   return res;
+}
+
+// Sincroniza (só o dono). ofItens/{itemId} = status do banco (o app grava `ativo`);
+// ofContas/{accountId} = conta ou cartão da Pluggy (o app grava `carteiraId` e `desde` ao vincular).
+// Transação nova de conta vinculada, com data >= desde, vira capturas/of_{id} (origem 'openfinance').
+// `vistos` guarda "id@data" dos últimos 20 dias: confirmar ou ignorar apaga a captura, mas ela não volta.
+function pluggyBanco(contas) {
+  var t = norm(contas.map(function (a) { return a.name + ' ' + (a.marketingName || ''); }).join(' '));
+  return /nu pagamentos|nubank/.test(t) ? 'Nubank' : /\binter\b/.test(t) ? 'Inter' : /itau/.test(t) ? 'Itaú' : (contas[0] && contas[0].name) || 'Banco';
+}
+function pluggyMask(campos) { return '?' + campos.map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&'); }
+function capturaDaPluggy(t, cartao, carteiraId, regras, banco) {
+  var v = Math.abs(Number(t.amount) || 0); if (!v) return null;
+  var credito = t.type ? t.type === 'CREDIT' : (cartao ? Number(t.amount) < 0 : Number(t.amount) > 0);
+  var desc = String((t.merchant && (t.merchant.businessName || t.merchant.name)) || t.description || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  var nd = norm(desc + ' ' + (t.description || ''));
+  if (/pagamento (de )?fatura|pgto fatura|pagamento recebido/.test(nd)) return null; // fatura paga: já é lançada no app pelo "Pagar fatura"
+  var cap = { tipo: credito ? 'entrada' : (cartao ? 'compra' : 'conta'), valor: v, parcelas: 1 };
+  if (cartao) {
+    if (credito) return null; // estorno ou pagamento no cartão
+    var cm = t.creditCardMetadata || {};
+    if (Number(cm.installmentNumber) > 1) return null; // parcela seguinte: o app já gera a partir da 1ª
+    if (Number(cm.totalInstallments) > 1) { cap.parcelas = Number(cm.totalInstallments); cap.valor = Math.round((Number(cm.totalAmount) || v * cap.parcelas) * 100) / 100; }
+  }
+  var cat = regras[chaveLoja(desc)] || 'Outros';
+  for (var i = 0; cat === 'Outros' && i < REGRAS.length; i++) if (REGRAS[i][0].test(nd)) { cat = REGRAS[i][1]; break; }
+  cap.descricao = desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : cat;
+  cap.data = String(t.date).slice(0, 10); cap.categoria = cat; cap.carteiraId = carteiraId;
+  cap.origem = 'openfinance'; cap.app = banco; cap.ofId = t.id; cap.criadoEm = Date.now();
+  return cap;
+}
+function pluggySincronizar() {
+  UID = UID_DONO;
+  var hoje = hojeSP(0), limite = hojeSP(-20), novas = 0, erros = [];
+  var itensFS = {}, contasFS = {};
+  listar('ofItens').forEach(function (x) { itensFS[x.id] = x; });
+  listar('ofContas').forEach(function (x) { contasFS[x.id] = x; });
+  var regras = aprendidas();
+  pluggyItens().forEach(function (id) {
+    if ((itensFS[id] || {}).ativo === false) return;
+    var st = { buscadoEm: Date.now(), erro: '' };
+    try {
+      var it = pluggyGet('/items/' + id);
+      if (it.code >= 300) throw new Error('banco indisponível (' + it.code + ')');
+      st.status = it.body.status || ''; st.atualizado = it.body.lastUpdatedAt || '';
+      if (it.body.error && it.body.error.message) st.erro = String(it.body.error.message).slice(0, 120);
+      var ac = pluggyGet('/accounts?itemId=' + id);
+      if (ac.code >= 300) throw new Error('contas indisponíveis (' + ac.code + ')');
+      var contas = ac.body.results || [];
+      st.banco = pluggyBanco(contas); st.contas = contas.length;
+      contas.forEach(function (a) {
+        var c = contasFS[a.id] || {}, cartao = a.type === 'CREDIT';
+        var dados = { itemId: id, banco: st.banco, nome: a.marketingName || a.name || '', tipo: cartao ? 'cartao' : 'conta', subtipo: a.subtype || '',
+          saldo: Math.round((Number(a.balance) || 0) * 100) / 100, final: String(a.number || '').replace(/\D/g, '').slice(-4), atualizadoEm: Date.now() };
+        if (cartao && a.creditData) { dados.limite = Number(a.creditData.creditLimit) || 0; dados.disponivel = Number(a.creditData.availableCreditLimit) || 0; }
+        var vistos = String(c.vistos || '').split(',').filter(function (s) { return s && s.split('@')[1] >= limite; });
+        if (c.carteiraId && c.desde) {
+          var ja = {}; vistos.forEach(function (s) { ja[s.split('@')[0]] = 1; });
+          pluggyTransacoes(a.id, c.desde > limite ? c.desde : limite).forEach(function (t) {
+            var d = String(t.date || '').slice(0, 10);
+            if (!d || d < c.desde || d > hoje || ja[t.id]) return;
+            ja[t.id] = 1; vistos.push(t.id + '@' + d);
+            var cap = capturaDaPluggy(t, cartao, c.carteiraId, regras, st.banco);
+            if (cap) { fsReq('patch', 'capturas/of_' + t.id, paraFS(cap)); novas++; }
+          });
+        }
+        dados.vistos = vistos.join(',');
+        fsReq('patch', 'ofContas/' + a.id + pluggyMask(Object.keys(dados)), paraFS(dados));
+      });
+    } catch (e) { st.erro = String(e.message || e).slice(0, 120); erros.push(st.erro); }
+    fsReq('patch', 'ofItens/' + id + pluggyMask(Object.keys(st)), paraFS(st));
+  });
+  return { ok: !erros.length, novas: novas, erro: erros[0] || '' };
+}
+// "Buscar agora" do app (Perfil → Open Finance): mesmo caminho autenticado da IA; só o dono.
+function rotaOpenFinance(conteudo) {
+  try {
+    var j = JSON.parse(conteudo);
+    if (uidDoToken(j.token) !== UID_DONO) return json({ ok: false, erro: 'Open Finance só está disponível para o dono do app.' });
+    var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return json({ ok: false, erro: 'Já estou buscando, tente em 1 minuto.' });
+    try { return json(pluggySincronizar()); } finally { lock.releaseLock(); }
+  } catch (err) { console.log('of: ' + err.message); return json({ ok: false, erro: String(err.message || err).slice(0, 160) }); }
 }
 
 function processar(up) {
@@ -392,18 +475,10 @@ function listarVinculos() { Logger.log(JSON.stringify(chatsVinculados())); }
 function poll() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
-  if (PROPS.getProperty('PLUGGY_TESTE') !== '3') {
-    PROPS.setProperty('PLUGGY_TESTE', '3');
-    try {
-      var rp = testarPluggy(); UID = UID_DONO; fsReq('patch', 'config/pluggyTeste', paraFS({ json: JSON.stringify(rp) }));
-      var tc = 0, nc = 0, linhas = (rp.itens || []).map(function (it) {
-        if (!it.contas) return '• Item ' + it.n + ': erro ' + it.contasCode;
-        return '• Item ' + it.n + (it.conector ? ' (' + it.conector + ', ' + it.status + ')' : '') + ': ' + it.contas.map(function (c) {
-          nc++; tc += Number(c.transacoes) || 0; return esc(c.nome + ' [' + c.tipo + '] ' + c.transacoes + ' transações (' + c.ultimos30d + ' em 30 dias' + (c.periodo ? ', ' + c.periodo : '') + ')');
-        }).join('; ');
-      });
-      responder(PROPS.getProperty('ALLOWED_CHAT'), '🏦 <b>Teste Open Finance</b>\nAutenticação: ' + rp.auth + '\nItens: ' + (rp.itens || []).length + ' · contas: ' + nc + ' · transações: ' + tc + '\n' + linhas.join('\n'));
-    } catch (e) { console.log('pluggy: ' + e.message); }
+  // Open Finance: uma busca por dia a partir das 7h (o Meu Pluggy atualiza a cada 24 h).
+  if (pluggyItens().length && PROPS.getProperty('OF_DIA') !== hojeSP(0) && Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H')) >= 7) {
+    PROPS.setProperty('OF_DIA', hojeSP(0));
+    try { pluggySincronizar(); } catch (e) { console.log('open finance: ' + e.message); }
   }
   try {
     var offset = Number(PROPS.getProperty('OFFSET') || 0);

@@ -1127,3 +1127,19 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 
 /* v5.5: o texto corrido herda o nível "texto" da escala */
 body { font-size: var(--fs-tx); font-weight: var(--fw-tx); }
+
+/* Open Finance (v5.7) */
+button.sw { border: 0; padding: 0; cursor: pointer; min-width: 50px; }
+.of-banco { margin-bottom: 14px; }
+.of-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.of-h .m, .of-conta .m { font-size: var(--fs-r); color: var(--muted); }
+.of-h .m.neg { color: var(--red); }
+.of-conta { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.of-vinc { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-r); color: var(--muted); }
+.of-vinc select { min-height: 44px; max-width: 60%; }
+.of-ok { color: var(--green); }
+.of-dif { color: var(--amber); }
+.of-aj { min-height: 32px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--stroke); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; cursor: pointer; }
+.of-selo { background: rgba(255, 255, 255, .1); color: var(--text); margin-right: 4px; }
+.cx-dia { font-size: var(--fs-r); font-weight: var(--fw-st); color: var(--muted); margin: 18px 4px 8px; text-transform: uppercase; letter-spacing: .06em; }
+.cx-rep { margin-top: 8px; color: var(--amber); }

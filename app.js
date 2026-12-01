@@ -1,18 +1,18 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.6';
-import * as C from './calc.js?v=5.6';
-import * as P from './planos.js?v=5.6';
-import * as L from './lock.js?v=5.6';
-import { interpretar, marcar } from './parser.js?v=5.6';
-import { icone, vigiarEmojis } from './icons.js?v=5.6';
-import * as H from './hoje.js?v=5.6';
-import * as F from './folego.js?v=5.6';
-import * as V from './dividas.js?v=5.6';
-import * as U from './ui.js?v=5.6';
-import * as G from './grupos.js?v=5.6';
-import * as K from './caixa.js?v=5.6';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.6';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.7';
+import * as C from './calc.js?v=5.7';
+import * as P from './planos.js?v=5.7';
+import * as L from './lock.js?v=5.7';
+import { interpretar, marcar } from './parser.js?v=5.7';
+import { icone, vigiarEmojis } from './icons.js?v=5.7';
+import * as H from './hoje.js?v=5.7';
+import * as F from './folego.js?v=5.7';
+import * as V from './dividas.js?v=5.7';
+import * as U from './ui.js?v=5.7';
+import * as G from './grupos.js?v=5.7';
+import * as K from './caixa.js?v=5.7';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.7';
 
-const VERSAO = '5.1';
+const VERSAO = '5.7';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -180,7 +180,7 @@ function render() {
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   seloMovimentos();
   const el = $('#conteudo');
-  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras }[tela]();
+  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras, openfinance: telaOF }[tela]();
   el.innerHTML = html;
   // Animações de entrada só na troca de tela (ou na 1ª abertura), nunca a cada atualização dos dados.
   if (entrar) {
@@ -1041,7 +1041,7 @@ function telaPlanejar() {
       const tipo = c.tipo === 'cartao' ? `Cartão · vence dia ${c.vencimento}` : c.tipo === 'dinheiro' ? 'Dinheiro' : 'Conta bancária';
       return `<div class="row" data-a="editar-carteira" data-id="${c.id}" style="cursor:pointer">
         <div class="ic" style="--c:${c.cor || '#888'}">${c.tipo === 'cartao' ? '💳' : c.tipo === 'dinheiro' ? '💵' : '🏦'}</div>
-        <div class="info"><div class="t">${esc(c.nome)}</div><div class="m">${tipo}</div></div>
+        <div class="info"><div class="t">${esc(c.nome)}</div><div class="m">${tipo}</div>${c.tipo !== 'cartao' && ofDono() && ofContaDe(c.id) ? `<div class="m">${ofConferenciaHTML(c)}</div>` : ''}</div>
         <div class="v ${s < 0 ? 'neg' : ''}">${c.tipo === 'cartao' ? (s ? fmt(-s) + ' usado' : '—') : fmt(s)}</div>
       </div>`;
     }).join('')}</div>
@@ -1201,23 +1201,32 @@ function cxSelo() {
 
 function telaCaixa() {
   const l = K.ordenarCapturas(D.capturas);
-  const cards = l.map((c) => {
+  const card = (c) => {
     const ent = c.tipo === 'entrada';
+    const banco = c.origem === 'openfinance';
+    const rep = banco ? K.repetidoDe(c, D) : null;
     return `<article class="cx-card" data-id="${c.id}">
       <div class="cx-fundo" aria-hidden="true"><span class="cx-f-ok">✓ Confirmar</span><span class="cx-f-ign">Ignorar ✕</span></div>
       <div class="cx-frente">
-        <div class="cx-h"><span class="cap">${esc(c.app || 'Notificação')} · ${C.dataBR(c.data)}</span><span class="cx-val ${ent ? 'pos' : ''}">${ent ? '+ ' : ''}${fmt(c.valor)}</span></div>
+        <div class="cx-h"><span class="cap">${banco ? '<span class="tag of-selo">Banco</span> ' : ''}${esc(c.app || 'Notificação')} · ${C.dataBR(c.data)}${Number(c.parcelas) > 1 ? ` · ${c.parcelas}x` : ''}</span><span class="cx-val ${ent ? 'pos' : ''}">${ent ? '+ ' : ''}${fmt(c.valor)}</span></div>
         <div class="cx-desc">${esc(c.descricao || 'Sem descrição')}</div>
+        ${rep ? `<div class="aviso cx-rep">Parece repetido: você já lançou ${esc(rep.descricao || 'um gasto')} de ${fmt(rep.valor)} em ${C.dataBR(rep.pagoEm || rep.data)}. Se for o mesmo, toque em Ignorar.</div>` : ''}
         <div class="cx-campos">
           <label><span>Onde</span><select data-cx="cart" data-id="${c.id}"><option value="">Escolha…</option>${D.carteiras.map((k) => `<option value="${k.id}" ${k.id === c.carteiraId ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
           ${ent ? '' : `<label><span>Categoria</span><select data-cx="cat" data-id="${c.id}">${optsCategorias(c.categoria || 'Outros')}</select></label>`}
         </div>
         <div class="cx-acoes"><button class="btn" data-a="cx-ign" data-id="${c.id}">Ignorar</button><button class="btn primary" data-a="cx-ok" data-id="${c.id}">Confirmar</button></div>
       </div></article>`;
-  }).join('');
+  };
+  const grupos = K.porDia(l);
+  const cards = grupos.length > 1 || l.some((c) => c.origem === 'openfinance')
+    ? grupos.map(([d, cs]) => `<h3 class="cx-dia">${d === C.hojeISO() ? 'Hoje' : C.dataBR(d)}</h3>${cs.map(card).join('')}`).join('')
+    : l.map(card).join('');
+  const prontos = cxProntos();
   return `${subTopo('Hoje · Caixa de entrada', 'inicio')}
   <div class="pl-topo"><span class="cap">${l.length ? plural(l.length, 'gasto', 'gastos') + ' para revisar' : 'Tudo revisado'}</span><h1>${l.length ? 'Confirme o que o banco avisou' : 'Nada esperando por você'}</h1></div>
-  ${l.length ? `<p class="vazio-txt cx-dica">Deslize para a direita para confirmar e para a esquerda para ignorar. Mudar a categoria ensina o bot para a próxima vez.</p>${cards}`
+  ${prontos.length > 1 ? `<div class="grp-acoes"><button class="btn primary" data-a="cx-todos">Confirmar todos (${prontos.length})</button></div>` : ''}
+  ${l.length ? `<p class="vazio-txt cx-dica">Deslize para a direita para confirmar e para a esquerda para ignorar. Mudar a categoria ensina o bot para a próxima vez.${prontos.length > 1 && prontos.length < l.length ? ' "Confirmar todos" deixa de fora os que parecem repetidos ou estão sem conta.' : ''}</p>${cards}`
     : '<p class="vazio-txt">Os gastos lidos das notificações do banco (MacroDroid ou Atalhos do iPhone) aparecem aqui até você confirmar, aqui ou no Telegram. Para ligar, mande /captura para o bot.</p>'}`;
 }
 
@@ -1237,6 +1246,21 @@ async function cxConfirmar(id) {
   const novo = await store.adicionar(r.col, r.doc);
   store.remover('capturas', id);
   toast(`${r.doc.descricao} · ${fmt(r.doc.valor)} lançado ✓`, () => { store.remover(r.col, novo); store.definir('capturas', id, dados); });
+}
+
+// Prontos para "Confirmar todos": com conta escolhida e sem cara de repetido.
+const cxProntos = () => D.capturas.filter((c) => !K.lancamentoDaCaptura(c, D.carteiras).erro && !(c.origem === 'openfinance' && K.repetidoDe(c, D)));
+
+async function cxConfirmarTodos() {
+  const l = cxProntos(); if (!l.length) return;
+  const feitos = [];
+  for (const c of l) {
+    const r = K.lancamentoDaCaptura(c, D.carteiras);
+    const { id: _, ...dados } = c;
+    feitos.push({ col: r.col, novo: await store.adicionar(r.col, r.doc), id: c.id, dados });
+    store.remover('capturas', c.id);
+  }
+  toast(`${plural(feitos.length, 'lançamento confirmado', 'lançamentos confirmados')} ✓`, () => feitos.forEach((f) => { store.remover(f.col, f.novo); store.definir('capturas', f.id, f.dados); }));
 }
 
 function cxIgnorar(id) {
@@ -1280,6 +1304,109 @@ function cxLigarDeslize() {
   };
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
+}
+
+// ----- Open Finance (v5.7): Meu Pluggy pelo bot; só o dono -----
+// O bot grava ofItens/{item} (status) e ofContas/{conta} (saldo); aqui o dono liga cada conta a uma carteira
+// (carteiraId + desde = dia do vínculo). Daí em diante, cada transação nova chega em capturas/ com origem 'openfinance'.
+const OF_DONO = 'eKcRXnGu6FbpMVUTkHOqMptwDPX2';
+const ofDono = () => modoLocal || (usuario && usuario.uid === OF_DONO);
+let ofBuscando = false;
+const ofContaDe = (carteiraId) => D.ofContas.find((x) => x.carteiraId === carteiraId);
+const quando = (ms) => { if (!ms) return 'nunca'; const d = new Date(ms); const iso = C.hojeISO(); const di = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return `${di === iso ? 'hoje' : C.dataBR(di)} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+function ofResumo() {
+  if (!D.ofItens.length) return 'Conectar';
+  const erro = D.ofItens.some((i) => i.ativo !== false && i.erro);
+  const n = D.ofContas.filter((c) => c.carteiraId).length;
+  return erro ? 'Com erro' : `${plural(n, 'conta vinculada', 'contas vinculadas')}`;
+}
+
+// Linha de conferência para uma carteira bancária vinculada (lista de carteiras e tela do Open Finance).
+function ofConferenciaHTML(cart) {
+  const oc = ofContaDe(cart.id);
+  if (!oc || oc.tipo !== 'conta') return '';
+  const cf = K.conferencia(oc.saldo, C.saldoCarteira(D, cart));
+  return cf.ok ? '<span class="of-ok">✓ bate com o banco</span>'
+    : `<span class="of-dif">banco ${fmt(oc.saldo)} · diferença de ${fmt(cf.diferenca)}</span> <button class="of-aj" data-a="of-ajustar" data-id="${cart.id}">Ajustar</button>`;
+}
+
+function telaOF() {
+  const itens = [...D.ofItens].sort((a, b) => String(a.banco).localeCompare(String(b.banco)));
+  const blocos = itens.map((it) => {
+    const contas = D.ofContas.filter((c) => c.itemId === it.id).sort((a, b) => (a.tipo > b.tipo ? -1 : 1));
+    const ligado = it.ativo !== false;
+    const st = !ligado ? 'Desligado' : it.erro ? `⚠ ${esc(it.erro)}` : `✓ Atualizado ${quando(it.atualizado ? Date.parse(it.atualizado) : it.buscadoEm)}`;
+    return `<section class="card g of-banco">
+      <div class="of-h"><div><div class="t-st">${esc(it.banco || 'Banco')}</div><div class="m ${it.erro && ligado ? 'neg' : ''}">${st}</div></div>
+        <button class="sw ${ligado ? 'on' : ''}" data-a="of-ligar" data-id="${it.id}" aria-label="${ligado ? 'Desligar' : 'Ligar'} ${esc(it.banco || 'banco')}"></button></div>
+      ${contas.map((c) => {
+        const opts = K.carteirasPara(c, D.carteiras);
+        const cart = c.carteiraId && carteira(c.carteiraId);
+        return `<div class="of-conta">
+          <div class="info"><div class="t">${esc(c.nome || (c.tipo === 'cartao' ? 'Cartão' : 'Conta'))}${c.final ? ` <span class="m">•• ${esc(c.final)}</span>` : ''}</div>
+          <div class="m">${c.tipo === 'cartao' ? `Cartão · fatura no banco ${fmt(c.saldo)}` : `${c.subtipo === 'SAVINGS_ACCOUNT' ? 'Poupança' : 'Conta'} · saldo no banco ${fmt(c.saldo)}`}</div>
+          ${cart ? `<div class="m">${ofConferenciaHTML(cart)}</div>` : ''}</div>
+          <label class="of-vinc"><span>Vincular a</span><select data-of="${c.id}" aria-label="Carteira para ${esc(c.nome || 'esta conta')}">
+            <option value="">Não importar</option>${opts.map((k) => `<option value="${k.id}" ${k.id === c.carteiraId ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
+        </div>`;
+      }).join('') || '<p class="vazio-txt">Nenhuma conta encontrada neste banco.</p>'}
+    </section>`;
+  }).join('');
+  const ult = Math.max(0, ...D.ofItens.map((i) => Number(i.buscadoEm) || 0));
+  return `${subTopo('Perfil · Open Finance', 'conta')}
+  <div class="pl-topo"><span class="cap">Meu Pluggy · última busca ${quando(ult)}</span><h1>Seus bancos</h1></div>
+  <p class="vazio-txt">Uma vez por dia, de manhã, eu busco o que mudou nos bancos. Cada gasto novo de uma conta vinculada vai para a caixa de entrada para você confirmar. Só entra o que acontecer a partir do dia do vínculo.</p>
+  <div class="grp-acoes"><button class="btn primary" data-a="of-buscar" ${ofBuscando ? 'disabled' : ''}>${ofBuscando ? 'Buscando…' : 'Buscar agora'}</button></div>
+  ${blocos || '<div class="vazio g"><span class="big">🏦</span>Nenhum banco ainda. Toque em Buscar agora para trazer as contas do Meu Pluggy.</div>'}`;
+}
+
+function ofVincular(sel) {
+  const c = D.ofContas.find((x) => x.id === sel.dataset.of); if (!c) return;
+  const v = sel.value || null;
+  store.atualizar('ofContas', c.id, { carteiraId: v, desde: v ? (c.carteiraId && c.desde ? c.desde : C.hojeISO()) : '' });
+  toast(v ? `Vinculado a ${carteira(v)?.nome || 'carteira'}: gastos novos vão para a caixa de entrada` : 'Não vou mais importar esta conta');
+}
+
+function ofAjustar(id) {
+  const cart = carteira(id); const oc = ofContaDe(id); if (!cart || !oc) return;
+  const antes = Number(cart.saldoInicial || 0);
+  const novo = C.r2(antes + (Number(oc.saldo) - C.saldoCarteira(D, cart)));
+  store.atualizar('carteiras', id, { saldoInicial: novo });
+  toast(`Saldo de ${cart.nome} ajustado para ${fmt(oc.saldo)}`, () => store.atualizar('carteiras', id, { saldoInicial: antes }));
+}
+
+async function ofBuscar() {
+  if (ofBuscando) return;
+  ofBuscando = true; render();
+  try {
+    let j;
+    if (modoLocal) j = await ofDemo();
+    else {
+      const token = await comTempo(store.tokenId(), 10000, 'Open Finance');
+      const r = await buscar(IA_URL, { method: 'POST', body: JSON.stringify({ of: 'buscar', token }) }, 90000, 'Open Finance');
+      j = await r.json().catch(() => ({}));
+    }
+    if (j.erro && !j.novas) toast(`Open Finance: ${j.erro}`);
+    else toast(j.novas ? `${plural(j.novas, 'lançamento novo', 'lançamentos novos')} na caixa de entrada` : 'Nada novo nos bancos');
+  } catch (e) { console.warn('OF', e); toast('Não consegui falar com os bancos agora. Tente mais tarde.'); }
+  ofBuscando = false; render();
+}
+
+// Modo local: um banco de mentira para ver a tela funcionando.
+async function ofDemo() {
+  await new Promise((r) => setTimeout(r, 300));
+  const agora = Date.now();
+  await store.definir('ofItens', 'demo-item', { banco: 'Banco Demo', status: 'UPDATED', atualizado: new Date(agora).toISOString(), buscadoEm: agora, erro: '', contas: 2 });
+  const cc = D.ofContas.find((x) => x.id === 'demo-cc') || {};
+  const banco = D.carteiras.find((c) => c.tipo !== 'cartao');
+  await store.definir('ofContas', 'demo-cc', { ...cc, itemId: 'demo-item', banco: 'Banco Demo', nome: 'Conta corrente', tipo: 'conta', subtipo: 'CHECKING_ACCOUNT', saldo: banco ? C.r2(C.saldoCarteira(D, banco) - 12.5) : 1000, final: '1234', atualizadoEm: agora });
+  await store.definir('ofContas', 'demo-cart', { ...(D.ofContas.find((x) => x.id === 'demo-cart') || {}), itemId: 'demo-item', banco: 'Banco Demo', nome: 'Cartão Demo', tipo: 'cartao', subtipo: 'CREDIT_CARD', saldo: 830.4, final: '9876', atualizadoEm: agora });
+  if (!cc.carteiraId) return { ok: true, novas: 0 };
+  const hoje = C.hojeISO();
+  await store.definir('capturas', 'of_demo1', { tipo: 'conta', valor: 12.5, descricao: 'Padaria pao quente', data: hoje, categoria: 'Alimentação', carteiraId: cc.carteiraId, origem: 'openfinance', app: 'Banco Demo', ofId: 'demo1', parcelas: 1, criadoEm: agora });
+  await store.definir('capturas', 'of_demo2', { tipo: 'entrada', valor: 250, descricao: 'Pix recebido', data: hoje, carteiraId: cc.carteiraId, origem: 'openfinance', app: 'Banco Demo', ofId: 'demo2', parcelas: 1, criadoEm: agora });
+  return { ok: true, novas: 2 };
 }
 
 // ----- Regras de categoria (v5.2): o que o bot aprendeu com "Mudar categoria" -----
@@ -1970,6 +2097,7 @@ function telaConta() {
   <div class="sec"><div class="sec-h"><h3>Módulos</h3></div><div class="list g">
     ${linhaConta('cfg-mod-comissoes', '💼', '#fbbf24', 'Comissões de vendas', `<span class="sw ${modCom() ? 'on' : ''}"></span>`)}
     ${modCom() ? linhaConta('cfg-percentual', '％', '#fbbf24', 'Comissão padrão', seta(`${String(Number(p.percentualComissao) || 1).replace('.', ',')}%`)) : ''}
+    ${ofDono() ? linhaConta('ir-of', '🏦', '#60a5fa', 'Open Finance', seta(ofResumo())) : ''}
     ${linhaConta('cfg-telegram', '✈️', '#38bdf8', 'Bot do Telegram', seta((D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Conectado' : 'Conectar'))}
   </div></div>
 
@@ -2204,7 +2332,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.6');
+    const X = await import('./planilha.js?v=5.7');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3694,6 +3822,11 @@ const ACOES = {
   },
   'cx-ok': (id) => cxConfirmar(id),
   'cx-ign': (id) => cxIgnorar(id),
+  'cx-todos': () => cxConfirmarTodos(),
+  'of-buscar': () => ofBuscar(),
+  'ir-of': () => trocarTela('openfinance'),
+  'of-ajustar': (id) => ofAjustar(id),
+  'of-ligar': (id) => { const it = D.ofItens.find((x) => x.id === id); if (it) store.atualizar('ofItens', id, { ativo: it.ativo === false }); },
   'rg-del': (id) => {
     const r = D.regras.find((x) => x.id === id); if (!r) return;
     store.remover('regras', id);
@@ -3981,6 +4114,7 @@ function ligarEventos() {
     }
     if (e.target.matches('[data-filtro-emp]')) { filtroEmpresa = e.target.value; render(); }
     if (e.target.matches('[data-cx]')) cxMudou(e.target);
+    if (e.target.matches('[data-of]')) ofVincular(e.target);
     if (e.target.matches('[data-rg]')) store.atualizar('regras', e.target.dataset.rg, { categoria: e.target.value });
   });
   $('#mes-ant').addEventListener('click', () => mudarMes(-1));
