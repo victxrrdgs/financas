@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../grupos.js';
+
+test('grupos: divisão igual fecha o total, com a sobra do arredondamento nos primeiros', () => {
+  assert.deepEqual(G.calcularPartes(100, 'igual', ['a', 'b', 'c']), { a: 33.34, b: 33.33, c: 33.33 });
+  assert.deepEqual(G.calcularPartes(90, 'igual', ['a', 'b']), { a: 45, b: 45 });
+});
+
+test('grupos: divisão por valor, porcentagem e cotas', () => {
+  assert.deepEqual(G.calcularPartes(100, 'valor', ['a', 'b'], { a: 70, b: 30 }), { a: 70, b: 30 });
+  assert.equal(G.calcularPartes(100, 'valor', ['a', 'b'], { a: 70, b: 20 }), null); // não fecha o total
+  assert.deepEqual(G.calcularPartes(200, 'pct', ['a', 'b'], { a: 25, b: 75 }), { a: 50, b: 150 });
+  assert.equal(G.calcularPartes(200, 'pct', ['a', 'b'], { a: 25, b: 70 }), null);   // não soma 100%
+  assert.deepEqual(G.calcularPartes(120, 'cotas', ['a', 'b', 'c'], { a: 2, b: 1, c: 1 }), { a: 60, b: 30, c: 30 });
+});
+
+test('grupos: saldos, acertos e mínimo de transferências', () => {
+  const gastos = [
+    { pagadores: { a: 90 }, partes: G.calcularPartes(90, 'igual', ['a', 'b', 'c']) },  // b e c devem 30 cada a a
+    { pagadores: { b: 60 }, partes: G.calcularPartes(60, 'igual', ['b', 'c']) },       // c deve 30 a b
+  ];
+  const s = G.saldos(gastos, [], ['a', 'b', 'c']);
+  assert.deepEqual(s, { a: 60, b: 0, c: -60 });
+  assert.deepEqual(G.simplificar(s), [{ de: 'c', para: 'a', valor: 60 }]);         // 1 Pix em vez de 3 dívidas
+  assert.equal(G.porPar(gastos, []).length, 3);                                    // sem simplificar: b→a, c→a e c→b
+  const depois = G.saldos(gastos, [{ de: 'c', para: 'a', valor: 60 }], ['a', 'b', 'c']);
+  assert.deepEqual(G.simplificar(depois), []);
+});
+
+test('grupos: vários pagadores', () => {
+  const g = { pagadores: { a: 50, b: 50 }, partes: { a: 25, b: 25, c: 25, d: 25 } };
+  assert.deepEqual(G.saldos([g], [], ['a', 'b', 'c', 'd']), { a: 25, b: 25, c: -25, d: -25 });
+  assert.equal(G.simplificar(G.saldos([g], [], [])).length, 2);
+});
+
+test('pix: CRC16 do exemplo do manual do BC e copia e cola completo', () => {
+  assert.equal(G.crc16('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***6304'), '1D3D');
+  const p = G.pixCopiaECola({ chave: 'fulano@exemplo.com', nome: 'José da Silva', cidade: 'São Paulo', valor: 42.5 });
+  assert.match(p, /^000201/);
+  assert.ok(p.includes('5405' + '42.50'));
+  assert.ok(p.includes('5913JOSE DA SILVA'));
+  assert.ok(p.includes('6009SAO PAULO'));
+  assert.equal(p.slice(-4), G.crc16(p.slice(0, -4)));
+});

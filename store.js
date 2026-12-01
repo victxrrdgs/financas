@@ -46,7 +46,8 @@ function criarDivisaoLocal(novoId) {
   const KEY = 'financas-local-div';
   const EU = 'local';
   const OUTRA = { uid: 'local-outra', nome: 'Ana (simulada)' };
-  const ler = () => ({ conexoes: {}, itens: {}, acertos: {}, convites: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
+  const ler = () => ({ conexoes: {}, itens: {}, acertos: {}, convites: {}, grupos: {}, gastos: {}, gacertos: {}, gconvites: {}, publicos: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
+  const BIA = { uid: 'local-bia', nome: 'Bia (simulada)' };
   const ouvintes = new Set();
   const gravar = (d) => { localStorage.setItem(KEY, JSON.stringify(d)); ouvintes.forEach((f) => f()); };
   const lista = (o) => Object.entries(o || {}).map(([id, v]) => ({ id, ...v }));
@@ -56,6 +57,27 @@ function criarDivisaoLocal(novoId) {
   const exemplos = [['Mercado', 'Alimentação', 184.6], ['Pizza de sexta', 'Restaurantes', 92], ['Uber para a festa', 'Transporte', 38.4], ['Conta de luz', 'Água/Luz/Internet', 210.35], ['Presente da sua mãe', 'Compras', 120]];
 
   return {
+    // ----- Grupos (local): a Ana e a Bia são simuladas -----
+    assinarGrupos(cb) { return ouvir(() => cb(lista(ler().grupos).filter((g) => g.membros.includes(EU)))); },
+    assinarGrupo(gid, cb) { return ouvir(() => { const d = ler(); cb(lista(d.gastos[gid]), lista(d.gacertos[gid])); }); },
+    async criarGrupo(nome, meuNome, de) {
+      const d = ler(); const gid = novoId();
+      d.grupos[gid] = de ? { nome, membros: [...de.membros], nomes: { ...de.nomes }, pix: {}, criadoPor: EU, criadoEm: Date.now(), origem: de.id }
+        : { nome, membros: [EU], nomes: { [EU]: meuNome }, pix: {}, criadoPor: EU, criadoEm: Date.now() };
+      gravar(d); return gid;
+    },
+    async atualizarGrupo(gid, mud) { const d = ler(); const g = d.grupos[gid]; if (!g) return; Object.entries(mud).forEach(([k, v]) => { if (k.includes('.')) { const [a, b] = k.split('.'); (g[a] ||= {})[b] = v; } else g[k] = v; }); gravar(d); },
+    async sairGrupo(g) { const d = ler(); const x = d.grupos[g.id]; if (!x) return; x.membros = x.membros.filter((u) => u !== EU); if (!x.membros.length) { delete d.grupos[g.id]; delete d.gastos[g.id]; delete d.gacertos[g.id]; } gravar(d); },
+    async conviteGrupo(gid, grupo, nome) { const d = ler(); const cod = gerarCodigo(); d.gconvites[cod] = { gid, grupo, nome, uid: EU, expira: Date.now() + VALIDADE_CONVITE }; gravar(d); return cod; },
+    async lerConviteGrupo(cod) { return ler().gconvites[cod] || null; },
+    async entrarGrupo(cod, conv, meuNome) { const d = ler(); const g = d.grupos[conv.gid]; if (!g) throw new Error('grupo não existe'); if (!g.membros.includes(EU)) g.membros.push(EU); g.nomes[EU] = meuNome; gravar(d); },
+    async definirGasto(gid, id, dados) { const d = ler(); (d.gastos[gid] ||= {})[id] = dados; gravar(d); },
+    async removerGasto(gid, id) { const d = ler(); if (d.gastos[gid]) delete d.gastos[gid][id]; gravar(d); },
+    async acertarGrupo(gid, a) { const d = ler(); const id = novoId(); (d.gacertos[gid] ||= {})[id] = a; gravar(d); return id; },
+    async removerAcertoGrupo(gid, id) { const d = ler(); if (d.gacertos[gid]) delete d.gacertos[gid][id]; gravar(d); },
+    async publicar(tok, dados) { const d = ler(); d.publicos[tok] = dados; gravar(d); },
+    async despublicar(tok) { const d = ler(); delete d.publicos[tok]; gravar(d); },
+    async lerPublico(tok) { return ler().publicos[tok] || null; },
     assinarConexoes(cb) { return ouvir(() => cb(lista(ler().conexoes).filter((c) => c.membros.includes(EU)))); },
     assinarDivisao(cid, cb) { return ouvir(() => { const d = ler(); cb(lista(d.itens[cid]), lista(d.acertos[cid])); }); },
     async criarConvite(nome) {
@@ -79,6 +101,15 @@ function criarDivisaoLocal(novoId) {
     },
     // Botões de teste que só existem no modo local.
     simular: {
+      // Ana e Bia entram no grupo, cada uma com uma chave Pix de teste, e a Bia lança um gasto pago por ela.
+      grupo(gid) {
+        const d = ler(); const g = d.grupos[gid]; if (!g) return;
+        [OUTRA, BIA].forEach((p) => { if (!g.membros.includes(p.uid)) g.membros.push(p.uid); g.nomes[p.uid] = p.nome; (g.pix ||= {})[p.uid] = `${p.uid}@exemplo.com`; });
+        const ps = g.membros; const v = 150; const parte = Math.floor((v * 100) / ps.length) / 100;
+        const partes = Object.fromEntries(ps.map((u, i) => [u, i === 0 ? Math.round((v - parte * (ps.length - 1)) * 100) / 100 : parte]));
+        (d.gastos[gid] ||= {})[novoId()] = { descricao: 'Churrasco', categoria: 'Alimentação', valor: v, data: hoje(), pagadores: { [BIA.uid]: v }, partes, modo: 'igual', criadoPor: BIA.uid, criadoEm: Date.now() };
+        gravar(d);
+      },
       aceite(cod) { const d = ler(); const meu = d.convites[cod]; if (!meu) return; conectar(d, cod, [EU, OUTRA.uid], { [EU]: meu.nome, [OUTRA.uid]: OUTRA.nome }); gravar(d); },
       item(cid) {
         const d = ler(); const [descricao, categoria, valor] = exemplos[Math.floor(Math.random() * exemplos.length)];
@@ -158,6 +189,49 @@ async function criarStoreFirebase() {
       await fs.setDoc(fs.doc(db, 'vinculos', cod), { uid, expira: Date.now() + 10 * 60 * 1000 });
       return cod;
     },
+    // ----- Grupos: grupos/{gid} com gastos/ e acertos/; convites em convitesGrupo/{cod}; leitura pública em publicos/{tok} -----
+    assinarGrupos(cb) {
+      const q = fs.query(fs.collection(db, 'grupos'), fs.where('membros', 'array-contains', uid));
+      return fs.onSnapshot(q, (s) => cb(mapear(s)), (e) => console.error('grupos', e));
+    },
+    assinarGrupo(gid, cb) {
+      let g = []; let a = [];
+      const u1 = fs.onSnapshot(fs.collection(db, 'grupos', gid, 'gastos'), (s) => { g = mapear(s); cb(g, a); }, (e) => console.error('gastos', e));
+      const u2 = fs.onSnapshot(fs.collection(db, 'grupos', gid, 'acertos'), (s) => { a = mapear(s); cb(g, a); }, (e) => console.error('gacertos', e));
+      return () => { u1(); u2(); };
+    },
+    // de: conexão 1:1 que vira grupo de 2 (a regra confere que os dois são da conexão).
+    async criarGrupo(nome, meuNome, de) {
+      const r = fs.doc(fs.collection(db, 'grupos'));
+      await fs.setDoc(r, de ? { nome, membros: [uid, ...de.membros.filter((x) => x !== uid)], nomes: { ...de.nomes }, pix: {}, criadoPor: uid, criadoEm: Date.now(), origem: de.id }
+        : { nome, membros: [uid], nomes: { [uid]: meuNome }, pix: {}, criadoPor: uid, criadoEm: Date.now() });
+      return r.id;
+    },
+    async atualizarGrupo(gid, mud) { await fs.updateDoc(fs.doc(db, 'grupos', gid), mud); },
+    async sairGrupo(g) {
+      if (g.membros.length > 1) { await fs.updateDoc(fs.doc(db, 'grupos', g.id), { membros: g.membros.filter((x) => x !== uid) }); return; }
+      for (const sub of ['gastos', 'acertos']) {
+        const docs = (await fs.getDocs(fs.collection(db, 'grupos', g.id, sub))).docs;
+        for (let i = 0; i < docs.length; i += 400) { const b = fs.writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+      }
+      await fs.deleteDoc(fs.doc(db, 'grupos', g.id));
+    },
+    async conviteGrupo(gid, grupo, nome) {
+      const cod = gerarCodigo();
+      await fs.setDoc(fs.doc(db, 'convitesGrupo', cod), { gid, grupo: String(grupo).slice(0, 40), nome, uid, expira: Date.now() + VALIDADE_CONVITE });
+      return cod;
+    },
+    async lerConviteGrupo(cod) { const s = await fs.getDoc(fs.doc(db, 'convitesGrupo', cod)); return s.exists() ? s.data() : null; },
+    async entrarGrupo(cod, conv, meuNome) {
+      await fs.updateDoc(fs.doc(db, 'grupos', conv.gid), { membros: fs.arrayUnion(uid), [`nomes.${uid}`]: meuNome, entrouCom: cod });
+    },
+    async definirGasto(gid, id, dados) { fs.setDoc(fs.doc(db, 'grupos', gid, 'gastos', id), dados); },
+    async removerGasto(gid, id) { fs.deleteDoc(fs.doc(db, 'grupos', gid, 'gastos', id)); },
+    async acertarGrupo(gid, a) { const r = fs.doc(fs.collection(db, 'grupos', gid, 'acertos')); fs.setDoc(r, a); return r.id; },
+    async removerAcertoGrupo(gid, id) { fs.deleteDoc(fs.doc(db, 'grupos', gid, 'acertos', id)); },
+    async publicar(tok, dados) { fs.setDoc(fs.doc(db, 'publicos', tok), dados); },
+    async despublicar(tok) { fs.deleteDoc(fs.doc(db, 'publicos', tok)); },
+    async lerPublico(tok) { const s = await fs.getDoc(fs.doc(db, 'publicos', tok)); return s.exists() ? s.data() : null; },
     // ----- Dividir contas: conexoes/{id} (id = código do convite), com itens/ e acertos/ -----
     assinarConexoes(cb) {
       const q = fs.query(fs.collection(db, 'conexoes'), fs.where('membros', 'array-contains', uid));

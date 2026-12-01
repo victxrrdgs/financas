@@ -88,6 +88,98 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Grupos (Fase 5): várias pessoas, gastos divididos, acertos ----------
+    // Convite do grupo: vale para várias pessoas por até 48 h; só um membro do grupo cria.
+    match /convitesGrupo/{cod} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['gid', 'grupo', 'nome', 'uid', 'expira'])
+        && request.resource.data.uid == request.auth.uid
+        && request.auth.uid in get(/databases/$(database)/documents/grupos/$(request.resource.data.gid)).data.membros
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+        && request.resource.data.grupo is string && request.resource.data.grupo.size() <= 40
+        && request.resource.data.expira is int
+        && request.resource.data.expira <= request.time.toMillis() + 172800000;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    match /grupos/{gid} {
+      function membrosG() { return get(/databases/$(database)/documents/grupos/$(gid)).data.membros; }
+      function convG() { return get(/databases/$(database)/documents/convitesGrupo/$(request.resource.data.entrouCom)).data; }
+      function soMeu(campo) { return request.resource.data[campo].diff(resource.data[campo]).affectedKeys().hasOnly([request.auth.uid]); }
+
+      allow read: if request.auth != null && request.auth.uid in resource.data.membros;
+      // Criar: sozinho, ou a partir de uma conexão 1:1 (grupo de 2 com as duas pessoas da conexão).
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem'])
+        && request.resource.data.criadoPor == request.auth.uid
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+        && request.resource.data.membros[0] == request.auth.uid
+        && (request.resource.data.membros.size() == 1
+          || (request.resource.data.membros.size() == 2
+            && request.resource.data.origem is string
+            && get(/databases/$(database)/documents/conexoes/$(request.resource.data.origem)).data.membros.hasAll(request.resource.data.membros)));
+      allow update: if request.auth != null && (
+        // Membro: nome do grupo, a própria chave Pix, o próprio nome e o link de leitura.
+        (request.auth.uid in resource.data.membros
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'pix', 'nomes', 'publico'])
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+          && soMeu('pix') && soMeu('nomes'))
+        // Sair: tira só a si mesmo.
+        || (request.auth.uid in resource.data.membros
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros'])
+          && request.resource.data.membros == resource.data.membros.removeAll([request.auth.uid]))
+        // Entrar: com um convite válido deste grupo, colocando só a si mesmo (até 20 pessoas).
+        || (!(request.auth.uid in resource.data.membros)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros', 'nomes', 'entrouCom'])
+          && request.resource.data.membros == resource.data.membros.concat([request.auth.uid])
+          && resource.data.membros.size() < 20
+          && soMeu('nomes')
+          && convG().gid == gid
+          && convG().expira > request.time.toMillis()));
+      // Quem ficou sozinho apaga o grupo.
+      allow delete: if request.auth != null && resource.data.membros == [request.auth.uid];
+
+      match /gastos/{id} {
+        function gastoValido() {
+          return request.resource.data.criadoPor == request.auth.uid
+            && request.resource.data.valor is number && request.resource.data.valor > 0
+            && request.resource.data.pagadores is map && request.resource.data.partes is map
+            && membrosG().hasAll(request.resource.data.pagadores.keys())
+            && membrosG().hasAll(request.resource.data.partes.keys());
+        }
+        allow read: if request.auth != null && request.auth.uid in membrosG();
+        allow create: if request.auth != null && request.auth.uid in membrosG() && gastoValido();
+        allow update: if request.auth != null && request.auth.uid in membrosG()
+          && resource.data.criadoPor == request.auth.uid && gastoValido();
+        allow delete: if request.auth != null && request.auth.uid in membrosG()
+          && (resource.data.criadoPor == request.auth.uid || membrosG().size() == 1);
+      }
+
+      match /acertos/{aid} {
+        allow read: if request.auth != null && request.auth.uid in membrosG();
+        allow create: if request.auth != null && request.auth.uid in membrosG()
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.de in membrosG() && request.resource.data.para in membrosG()
+          && request.resource.data.valor is number && request.resource.data.valor > 0;
+        allow delete: if request.auth != null && request.auth.uid in membrosG()
+          && (resource.data.criadoPor == request.auth.uid || membrosG().size() == 1);
+      }
+    }
+
+    // Link de leitura de um grupo para quem não tem conta: só o resumo (nomes, saldos e últimos gastos).
+    // Qualquer um com o link lê (get, nunca lista); só membros do grupo gravam ou apagam.
+    match /publicos/{tok} {
+      allow get: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['gid', 'nome', 'atualizado', 'pessoas', 'transf', 'gastos'])
+        && request.resource.data.gid is string
+        && request.auth.uid in get(/databases/$(database)/documents/grupos/$(request.resource.data.gid)).data.membros
+        && (resource == null || resource.data.gid == request.resource.data.gid);
+      allow delete: if request.auth != null
+        && request.auth.uid in get(/databases/$(database)/documents/grupos/$(resource.data.gid)).data.membros;
+    }
+
     // Todo o resto fica bloqueado.
     match /{document=**} {
       allow read, write: if false;

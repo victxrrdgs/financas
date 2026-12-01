@@ -1,15 +1,16 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.8';
-import * as C from './calc.js?v=5.0.8';
-import * as P from './planos.js?v=5.0.8';
-import * as L from './lock.js?v=5.0.8';
-import { interpretar, marcar } from './parser.js?v=5.0.8';
-import { icone } from './icons.js?v=5.0.8';
-import * as H from './hoje.js?v=5.0.8';
-import * as F from './folego.js?v=5.0.8';
-import * as V from './dividas.js?v=5.0.8';
-import * as U from './ui.js?v=5.0.8';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.1';
+import * as C from './calc.js?v=5.1';
+import * as P from './planos.js?v=5.1';
+import * as L from './lock.js?v=5.1';
+import { interpretar, marcar } from './parser.js?v=5.1';
+import { icone } from './icons.js?v=5.1';
+import * as H from './hoje.js?v=5.1';
+import * as F from './folego.js?v=5.1';
+import * as V from './dividas.js?v=5.1';
+import * as U from './ui.js?v=5.1';
+import * as G from './grupos.js?v=5.1';
 
-const VERSAO = '5.0.8';
+const VERSAO = '5.1';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -69,6 +70,9 @@ function carteiraPadrao() {
 // ---------------- Inicialização ----------------
 async function iniciar() {
   store = await criarStore();
+  // Link só de leitura de um grupo (?ver=token): abre sem login.
+  const ver = new URLSearchParams(location.search).get('ver');
+  if (ver) { mostrarPublico(ver.replace(/[^a-z0-9]/gi, '')); return; }
   $('#btn-login').addEventListener('click', async () => {
     $('#login-erro').textContent = '';
     try { await store.entrar(); } catch (e) { $('#login-erro').textContent = 'Não foi possível entrar: ' + (e.code || e.message); }
@@ -106,7 +110,13 @@ function mostrarApp() {
     agendarRender();
   }));
   paradas.push(ouvirConexoes());
+  paradas.push(ouvirGrupos());
   // Link de convite para dividir contas (?convite=código).
+  const convG = new URLSearchParams(location.search).get('grupo');
+  if (convG) {
+    const u = new URL(location.href); u.searchParams.delete('grupo'); history.replaceState(null, '', u);
+    setTimeout(() => abrirConviteGrupo(convG.toLowerCase()).then((ok) => { if (!ok) toast('Convite não encontrado'); }), 1800);
+  }
   const conv = new URLSearchParams(location.search).get('convite');
   if (conv) {
     const u = new URL(location.href); u.searchParams.delete('convite'); history.replaceState(null, '', u);
@@ -156,11 +166,11 @@ function render() {
   topoMes();
   $('#avatar').classList.toggle('ativo', tela === 'conta');
   // Subtelas acendem a aba de onde se chega nelas (Hoje, Movimentos, Planejar, Mais). Fluxo e Dívidas moram em Planejar.
-  const aba = { dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais' }[tela] || tela;
+  const aba = { dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   seloMovimentos();
   const el = $('#conteudo');
-  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais }[tela]();
+  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo }[tela]();
   el.innerHTML = html;
   // Animações de entrada só na troca de tela (ou na 1ª abertura), nunca a cada atualização dos dados.
   if (entrar) {
@@ -627,6 +637,7 @@ function itensPendentes(r, p, rc) {
     const saldo = C.saldoDivisao(divItens, usuario.uid);
     if (saldo) l.push({ cor: 'muted', t: saldo > 0 ? `${nomeOutro(cx)} te deve` : `Você deve a ${nomeOutro(cx)}`, s: 'Dividir contas', v: Math.abs(saldo), acao: 'data-a="ir-dividir"' });
   }
+  grupos.forEach((g) => { const m = grpInfo(g).meu; if (Math.abs(m) > 0.005) l.push({ cor: 'muted', t: g.nome, s: m > 0 ? 'Te devem no grupo' : 'Você deve no grupo', sCls: m < 0 ? 'neg' : '', v: Math.abs(m), acao: `data-a="ir-grupo" data-id="${g.id}"` }); });
   return l;
 }
 
@@ -1145,7 +1156,7 @@ function telaMais() {
   const cx = conexao(); const saldoDiv = cx ? C.saldoDivisao(divItens, usuario.uid) : 0;
   const itens = [
     ['Relatórios', 'Gastos por categoria e comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
-    ['Dividir contas', cx ? `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}` : 'Divida gastos com outras pessoas', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-dividir"'],
+    ['Dividir contas', grupos.length ? `${plural(grupos.length, 'grupo', 'grupos')}${cx ? ' e uma conexão' : ''}` : cx ? `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}` : 'Grupos com várias pessoas e acerto por Pix', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-grupos"'],
     ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
     ['Bot do Telegram', (D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Ligado · avisos e lançamentos pelo chat' : 'Lance pelo Telegram e receba avisos', ic('<path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15z"/>'), 'data-a="cfg-telegram"'],
     ['Perfil e configurações', 'Conta, bloqueio, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
@@ -1987,7 +1998,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.8');
+    const X = await import('./planilha.js?v=5.1');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2816,6 +2827,8 @@ function atualizarDivGastos() {
   D.divGastos = divItens.filter((x) => !(x.criadoPor === eu && x.lancado))
     .map((x) => ({ data: x.data, valor: C.minhaParteItem(x, eu), categoria: x.categoria || 'Outros' }))
     .filter((x) => x.valor > 0);
+  // Grupos: a minha parte de cada gasto entra nos relatórios.
+  Object.values(grpDados).forEach((x) => x.gastos.forEach((g) => { const v = Number((g.partes || {})[eu]) || 0; if (v > 0) D.divGastos.push({ data: g.data, valor: v, categoria: g.categoria || 'Outros' }); }));
 }
 
 function conviteSalvo() {
@@ -3112,8 +3125,367 @@ function abrirAtalho() {
   ({ compra: () => formCompra(), conta: () => formConta(), boleto: formBoleto, dividas: () => trocarTela('dividas') }[acao] || (() => {}))();
 }
 
+// ---------------- Grupos (Fase 5) ----------------
+// Várias pessoas num grupo (grupos/{gid}), gastos divididos de vários jeitos, "quem deve para quem" e acerto por Pix.
+// A conta (partes, saldos, mínimo de transferências, BR Code) fica em grupos.js; aqui só a tela.
+let grupos = [];
+const grpDados = {};   // gid → { gastos, acertos, parar }
+let grpAtual = null;
+let grpSimples = true; // "quem deve para quem": simplificado (mínimo de Pix) ou por pessoa
+const grpPublicado = {}; // último resumo publicado no link de leitura, para só gravar quando muda
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+const QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
+const grupo = (id = grpAtual) => grupos.find((g) => g.id === id) || null;
+const nomeEm = (g, u) => (u === usuario.uid ? 'Você' : (g.nomes && g.nomes[u]) || 'Alguém');
+const tokenNovo = () => { const b = new Uint8Array(15); crypto.getRandomValues(b); return Array.from(b, (x) => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
+
+function ouvirGrupos() {
+  const parar = store.assinarGrupos((lista) => {
+    grupos = lista.sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));
+    const ids = new Set(grupos.map((g) => g.id));
+    Object.keys(grpDados).forEach((id) => { if (!ids.has(id)) { grpDados[id].parar?.(); delete grpDados[id]; } });
+    grupos.forEach((g) => {
+      if (grpDados[g.id]) return;
+      const x = grpDados[g.id] = { gastos: [], acertos: [] };
+      x.parar = store.assinarGrupo(g.id, (gs, as) => { x.gastos = gs; x.acertos = as; atualizarDivGastos(); agendarRender(); publicarGrupo(g.id); });
+    });
+    grupos.forEach((g) => publicarGrupo(g.id));
+    atualizarDivGastos(); agendarRender();
+  });
+  return () => { parar(); Object.values(grpDados).forEach((x) => x.parar?.()); Object.keys(grpDados).forEach((k) => delete grpDados[k]); grupos = []; };
+}
+
+function grpInfo(g) {
+  const x = grpDados[g.id] || { gastos: [], acertos: [] };
+  const sal = G.saldos(x.gastos, x.acertos, g.membros);
+  const transf = grpSimples ? G.simplificar(sal) : G.porPar(x.gastos, x.acertos);
+  return { ...x, sal, transf, meu: sal[usuario.uid] || 0 };
+}
+
+// Resumo do grupo no link de leitura (publicos/{token}): só nomes, saldos e os últimos gastos.
+function publicarGrupo(gid) {
+  const g = grupo(gid); if (!g || !g.publico) return;
+  const x = grpDados[gid]; if (!x) return;
+  const sal = G.saldos(x.gastos, x.acertos, g.membros);
+  const nome = (u) => (g.nomes && g.nomes[u]) || 'Alguém';
+  const dados = {
+    gid, nome: g.nome,
+    pessoas: Object.entries(sal).map(([u, v]) => ({ nome: nome(u), saldo: v })),
+    transf: G.simplificar(sal).map((t) => ({ de: nome(t.de), para: nome(t.para), valor: t.valor })),
+    gastos: [...x.gastos].sort((a, b) => (b.data || '').localeCompare(a.data || '')).slice(0, 15)
+      .map((s) => ({ descricao: s.descricao, valor: s.valor, data: s.data, quem: Object.keys(s.pagadores || {}).map(nome).join(' e ') })),
+  };
+  const chave = JSON.stringify(dados);
+  if (grpPublicado[g.publico] === chave) return;
+  grpPublicado[g.publico] = chave;
+  store.publicar(g.publico, { ...dados, atualizado: Date.now() });
+}
+
+const saldoTxt = (v) => (v > 0.005 ? `te devem ${fmt(v)}` : v < -0.005 ? `você deve ${fmt(-v)}` : 'tudo acertado');
+
+function telaGrupos() {
+  const c = conexao();
+  const virou = c && grupos.some((g) => g.origem === c.id);
+  const cards = grupos.map((g) => {
+    const i = grpInfo(g);
+    return `<button class="card g grp-card" data-a="ir-grupo" data-id="${g.id}">
+      <span class="pl-h"><span>${plural(g.membros.length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span><span>→</span></span>
+      <span class="grp-nome">${esc(g.nome)}</span>
+      <span class="grp-saldo ${i.meu < -0.005 ? 'neg' : ''}">${saldoTxt(i.meu)}</span></button>`;
+  }).join('');
+  return `${subTopo('Mais · Dividir contas', 'mais')}
+  <div class="pl-topo"><span class="cap">Grupos</span><h1>Dividir com quem você divide</h1></div>
+  ${cards || '<p class="vazio-txt grp-vazio">Crie um grupo para a casa, a viagem ou o rolê. Cada um entra com a própria conta Google, e quem não tem conta pode acompanhar por um link só de leitura.</p>'}
+  <div class="grp-acoes"><button class="btn primary" data-a="grp-novo">Novo grupo</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>
+  ${c ? `<div class="sec"><div class="sec-h"><h3>Conexão 1:1</h3></div>
+    <div class="list g">${linhaConta('ir-dividir', '🤝', '#a1a1aa', `Com ${esc(nomeOutro(c))}`)}${conexaoAtiva() && !virou ? linhaConta('grp-de-conexao', '➕', '#a1a1aa', `Transformar em grupo com ${esc(nomeOutro(c))}`) : ''}</div>
+    <p class="vazio-txt" style="margin-top:8px">Os itens da conexão continuam lá; o grupo começa do zero.</p></div>` : ''}`;
+}
+
+function telaGrupo() {
+  const g = grupo(); if (!g) return telaGrupos();
+  const eu = usuario.uid;
+  const i = grpInfo(g);
+  const rot = i.meu > 0.005 ? 'Te devem' : i.meu < -0.005 ? 'Você deve' : 'Tudo acertado';
+  const pessoas = Object.entries(i.sal).sort((a, b) => b[1] - a[1]).map(([u, v]) => `<div class="grp-p"><span>${esc(nomeEm(g, u))}${g.membros.includes(u) ? '' : ' <small>(saiu)</small>'}${g.pix && g.pix[u] ? ' <small>· Pix</small>' : ''}</span><b class="${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmt(Math.abs(v))}</b></div>`).join('');
+  const transf = i.transf.map((t, k) => `<div class="grp-t rise" style="--d:${k * 60}ms">
+    <div class="grp-t1"><span>${esc(nomeEm(g, t.de))} <i>→</i> ${esc(nomeEm(g, t.para))}</span><b>${fmt(t.valor)}</b></div>
+    <div class="grp-t2">${t.de === eu ? `<button class="pg branco" data-a="grp-pix" data-id="${k}">Pagar com Pix →</button>` : t.para === eu ? `<button class="pg branco" data-a="grp-cobrar" data-id="${k}">Cobrar →</button>` : ''}<button class="pg" data-a="grp-acertar" data-id="${k}">Acertado</button></div></div>`).join('');
+  const gastos = [...i.gastos].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criadoEm || 0) - (a.criadoEm || 0));
+  const lin = (s) => {
+    const quem = Object.keys(s.pagadores || {}).map((u) => nomeEm(g, u)).join(' e ');
+    const minha = (s.partes || {})[eu];
+    return `<div class="row" ${s.criadoPor === eu ? `data-a="grp-gasto" data-id="${s.id}" style="cursor:pointer"` : ''}><div class="ic" style="--c:${C.catInfo(s.categoria).c}">${icone(C.catInfo(s.categoria).e)}</div>
+      <div class="info"><div class="t">${esc(s.descricao)}</div><div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div></div>
+      <div class="v">${minha ? fmt(minha) : '—'}</div></div>`;
+  };
+  const acertos = [...i.acertos].sort((a, b) => (b.em || 0) - (a.em || 0));
+  return `${subTopo(`Dividir · ${esc(g.nome)}`, 'grupos')}
+  <div class="hero2">
+    <span class="h2-lbl">${rot}</span>
+    <span class="h2-linha"><span class="hero-val ${i.meu < -0.005 ? 'neg' : ''}" data-count="${Math.abs(i.meu)}">${fmt(Math.abs(i.meu))}</span></span>
+    <span class="h2-sub">${esc(g.nome)} · ${plural(g.membros.length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span>
+    <div class="grp-acoes"><button class="btn primary" data-a="grp-gasto">Gasto</button><button class="btn" data-a="grp-convidar">Convidar</button><button class="btn" data-a="grp-whats" aria-label="Mandar resumo no WhatsApp">Resumo</button></div>
+  </div>
+  <div class="sec"><div class="sec-h"><h3>Quem deve para quem</h3></div>
+    ${U.chips([['1', 'Simplificado'], ['0', 'Por pessoa']], grpSimples ? '1' : '0', 'grp-simples', 'Como mostrar')}
+    <div class="grp-transf">${transf || '<p class="vazio-txt">Ninguém deve nada. ✓</p>'}</div>
+    ${grpSimples && i.transf.length ? `<p class="vazio-txt grp-nota">${plural(i.transf.length, 'Pix resolve', 'Pix resolvem')} tudo (o mínimo possível).</p>` : ''}
+  </div>
+  <div class="sec"><div class="sec-h"><h3>Saldo de cada um</h3></div><div class="card g grp-pessoas">${pessoas}</div></div>
+  <div class="sec"><div class="sec-h"><h3>Gastos</h3>${gastos.length ? `<span class="cont">${gastos.length}</span>` : ''}</div>
+    ${gastos.length ? `<div class="list g">${gastos.slice(0, 40).map(lin).join('')}</div>` : '<p class="vazio-txt">Nenhum gasto ainda. Toque em Gasto para lançar o primeiro.</p>'}</div>
+  ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
+  <div class="sec"><div class="sec-h"><h3>Ajustes</h3></div><div class="list g">
+    ${linhaConta('grp-pixmeu', '🔑', '#a1a1aa', 'Minha chave Pix', `<span class="val-d">${g.pix && g.pix[eu] ? esc(g.pix[eu]) : 'cadastrar'}</span>`)}
+    ${linhaConta('grp-renomear', '✏️', '#a1a1aa', 'Nome do grupo', `<span class="val-d">${esc(g.nome)}</span>`)}
+    ${linhaConta('grp-link', '🔗', '#a1a1aa', 'Link para quem não tem conta', `<span class="val-d">${g.publico ? 'ligado' : 'desligado'}</span>`)}
+    ${modoLocal ? linhaConta('grp-sim', '🧪', '#a1a1aa', 'Simular: Ana e Bia entraram') : ''}
+    ${linhaConta('grp-sair', '🚪', '#fb7185', g.membros.length > 1 ? 'Sair do grupo' : 'Apagar o grupo', '', 'perigo')}
+  </div></div>`;
+}
+
+// Gasto do grupo: quem pagou (uma ou várias pessoas), entre quem divide e como (igual, valor, % ou cotas).
+function formGasto(x) {
+  const g = grupo(); if (!g) return;
+  const eu = usuario.uid; const novo = !x;
+  x = x || { descricao: '', valor: null, data: C.hojeISO(), categoria: 'Outros', pagadores: { [eu]: 0 }, partes: Object.fromEntries(g.membros.map((u) => [u, 0])), modo: 'igual', pesos: {} };
+  const pags = Object.keys(x.pagadores || {});
+  const varios = pags.length > 1;
+  const quem = (u) => esc(nomeEm(g, u));
+  abrirModal(novo ? `Gasto · ${g.nome}` : 'Editar gasto', `<form id="f">
+    ${campoValor(x.valor, 'Valor total')}
+    <label>Descrição</label><input name="descricao" required maxlength="80" autocomplete="off" placeholder="Ex.: Mercado, Aluguel, Pizza" value="${esc(x.descricao)}">
+    <div class="linha"><div><label>Data</label><input name="data" type="date" required value="${x.data}"></div>
+      <div><label>Categoria</label><select name="categoria">${optsCategorias(x.categoria)}</select></div></div>
+    <label>Quem pagou</label>
+    <select name="pagou">${g.membros.map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option></select>
+    <div id="g-pags" ${varios ? '' : 'hidden'}>${g.membros.map((u) => `<div class="grp-linha"><span>${quem(u)}</span><input data-pag="${u}" inputmode="decimal" placeholder="0,00" value="${x.pagadores[u] ? String(x.pagadores[u]).replace('.', ',') : ''}"></div>`).join('')}</div>
+    <label>Dividir</label>
+    <div class="chips" id="g-modo">${[['igual', 'Igual'], ['valor', 'Valor'], ['pct', '%'], ['cotas', 'Cotas']].map(([k, t]) => `<button type="button" class="chip" data-modo="${k}" aria-pressed="${x.modo === k}">${t}</button>`).join('')}</div>
+    <div class="grp-parts">${g.membros.map((u) => `<label class="grp-linha"><input type="checkbox" data-part="${u}" ${(x.partes || {})[u] !== undefined ? 'checked' : ''}><span>${quem(u)}</span><input data-peso="${u}" inputmode="decimal" value="${(x.pesos || {})[u] ?? ''}" placeholder="0"></label>`).join('')}</div>
+    <div class="aviso" id="g-prev"></div>
+    ${botoes(!novo)}
+  </form>`);
+  const form = $('#f'); let modo = x.modo || 'igual';
+  const ler = () => {
+    const f = new FormData(form);
+    const valor = C.parseValor(f.get('valor')) || 0;
+    const part = $$('#f [data-part]').filter((c) => c.checked).map((c) => c.dataset.part);
+    const pesos = Object.fromEntries($$('#f [data-peso]').map((i) => [i.dataset.peso, C.parseValor(i.value) || 0]));
+    const pagadores = f.get('pagou') === '*'
+      ? Object.fromEntries($$('#f [data-pag]').map((i) => [i.dataset.pag, C.parseValor(i.value) || 0]).filter(([, v]) => v > 0))
+      : { [f.get('pagou')]: valor };
+    return { valor, part, pesos, pagadores, partes: G.calcularPartes(valor, modo, part, pesos) };
+  };
+  const at = () => {
+    const l = ler();
+    $('#g-pags').hidden = new FormData(form).get('pagou') !== '*';
+    $$('#g-modo [data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
+    $$('#f [data-peso]').forEach((i) => { i.hidden = modo === 'igual'; i.placeholder = modo === 'pct' ? '%' : modo === 'cotas' ? 'cotas' : '0,00'; });
+    const somaPag = C.r2(Object.values(l.pagadores).reduce((t, v) => t + v, 0));
+    $('#g-prev').innerHTML = !(l.valor > 0) ? 'Informe o valor.'
+      : Math.abs(somaPag - l.valor) > 0.005 ? `<span class="neg">Os pagamentos somam ${fmt(somaPag)}, e o total é ${fmt(l.valor)}.</span>`
+      : !l.partes ? `<span class="neg">${modo === 'pct' ? 'As porcentagens precisam somar 100%.' : modo === 'valor' ? 'Os valores precisam somar o total.' : 'Escolha quem divide.'}</span>`
+      : Object.entries(l.partes).map(([u, v]) => `${quem(u)}: <b>${fmt(v)}</b>`).join(' · ');
+  };
+  $$('#g-modo [data-modo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.modo; at(); }));
+  form.addEventListener('input', at); form.addEventListener('change', at); at();
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const l = ler(); const f = new FormData(form);
+    if (!(l.valor > 0)) { toast('Informe um valor válido'); return; }
+    if (Math.abs(Object.values(l.pagadores).reduce((t, v) => t + v, 0) - l.valor) > 0.005) { toast('Os pagamentos precisam somar o total'); return; }
+    if (!l.partes) { toast('Confira a divisão'); return; }
+    store.definirGasto(g.id, x.id || store.novoId(), {
+      descricao: f.get('descricao').trim(), valor: l.valor, data: f.get('data'), categoria: f.get('categoria'),
+      pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
+      criadoPor: eu, criadoEm: x.criadoEm || Date.now(),
+    });
+    fecharModal(); toast(novo ? 'Gasto lançado no grupo' : 'Gasto atualizado');
+  });
+  ligarExcluir(() => store.removerGasto(g.id, x.id));
+}
+
+function carregarQR() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = QR_LIB; s.integrity = QR_SRI; s.crossOrigin = 'anonymous';
+    s.onload = () => ok(window.qrcode); s.onerror = () => erro(new Error('QR indisponível'));
+    document.head.append(s);
+  });
+}
+
+// Pagar com Pix: copia e cola com o valor já preenchido e o QR (para pagar de outro aparelho).
+function pagarPix(t) {
+  const g = grupo(); if (!g) return;
+  const chave = g.pix && g.pix[t.para];
+  const nome = (g.nomes && g.nomes[t.para]) || '';
+  if (!chave) {
+    abrirModal('Pagar com Pix', `<div class="aviso" style="margin-top:4px">${esc(nome || 'Essa pessoa')} ainda não cadastrou a chave Pix neste grupo. Peça para ela abrir o grupo e tocar em <b>Minha chave Pix</b>. Se já pagou por fora, registre o acerto.</div>
+      <div class="acoes"><button class="btn primary" data-a="grp-acertar-t">Já paguei ${fmt(t.valor)}</button></div>`);
+    grpPendente = t; return;
+  }
+  const cod = G.pixCopiaECola({ chave, nome, valor: t.valor, descricao: g.nome });
+  grpPendente = t;
+  abrirModal('Pagar com Pix', `<p class="fech-frase">Pague <b>${fmt(t.valor)}</b> para <b>${esc(nome)}</b>. Copie o código e cole no app do seu banco, em Pix → Copia e cola.</p>
+    <textarea class="grp-cod" readonly rows="3">${esc(cod)}</textarea>
+    <div class="acoes"><button type="button" class="btn" data-a="grp-copiar">Copiar código</button></div>
+    <div class="grp-qr" id="grp-qr" aria-label="QR Code do Pix"></div>
+    <div class="acoes"><button class="btn primary" data-a="grp-acertar-t">Já paguei</button></div>`);
+  grpCodigo = cod;
+  carregarQR().then((qr) => { const q = qr(0, 'M'); q.addData(cod); q.make(); const el = $('#grp-qr'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }).catch(() => { const el = $('#grp-qr'); if (el) el.textContent = 'Sem internet para desenhar o QR; o código acima funciona.'; });
+}
+let grpPendente = null;
+let grpCodigo = '';
+
+async function compartilhar(titulo, texto) {
+  if (navigator.share) { try { await navigator.share({ title: titulo, text: texto }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  navigator.clipboard?.writeText(texto).then(() => toast('Texto copiado ✓'), () => toast('Não consegui copiar'));
+}
+
+function registrarAcerto(t) {
+  const g = grupo(); if (!g || !t) return;
+  const pix = !!(g.pix && g.pix[t.para]);
+  store.acertarGrupo(g.id, { de: t.de, para: t.para, valor: t.valor, data: C.hojeISO(), em: Date.now(), criadoPor: usuario.uid, pix }).then((id) => {
+    toast(`${nomeEm(g, t.de)} → ${nomeEm(g, t.para)}: ${fmt(t.valor)} acertado`, () => store.removerAcertoGrupo(g.id, id));
+  });
+}
+
+async function convidarGrupo() {
+  const g = grupo(); if (!g) return;
+  try {
+    const cod = await store.conviteGrupo(g.id, g.nome, meuNome());
+    const url = `${location.origin}${location.pathname}?grupo=${cod}${modoLocal && new URLSearchParams(location.search).has('local') ? '&local' : ''}`;
+    compartilhar(`Grupo ${g.nome}`, `${meuNome()} te chamou para o grupo "${g.nome}" no Minhas Finanças, para dividir as contas. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`);
+  } catch (e) { toast('Não deu para gerar o convite: ' + (e.message || e)); }
+}
+
+async function abrirConviteGrupo(cod) {
+  let conv = null;
+  try { conv = await store.lerConviteGrupo(cod); } catch (e) { console.warn(e); }
+  if (!conv) return false;
+  if (!(conv.expira > Date.now())) { toast('Esse convite venceu. Peça um novo.'); return true; }
+  if (grupos.some((g) => g.id === conv.gid)) { grpAtual = conv.gid; trocarTela('grupo'); return true; }
+  abrirModal('Entrar no grupo', `<div class="aviso" style="margin-top:4px"><b>${esc(conv.nome)}</b> te chamou para o grupo <b>${esc(conv.grupo)}</b>.<br>Os membros veem os gastos do grupo e o saldo de cada um. O resto das suas finanças continua só seu.</div>
+    <div class="acoes"><button class="btn" data-a="fechar-modal">Agora não</button><button class="btn primary" id="grp-entrar">Entrar</button></div>`);
+  $('#grp-entrar').addEventListener('click', async (ev) => {
+    ev.currentTarget.disabled = true;
+    try { await store.entrarGrupo(cod, conv, meuNome()); fecharModal(); toast(`Você entrou em ${conv.grupo}`); grpAtual = conv.gid; trocarTela('grupo'); }
+    catch (e) { ev.currentTarget.disabled = false; toast('Não deu para entrar: ' + (e.code || e.message || e)); }
+  });
+  return true;
+}
+
+function codigoQualquer() {
+  abrirModal('Entrar com código', `<form id="f">
+    <label>Código ou link do convite</label><input name="cod" required autocomplete="off" autocapitalize="off" placeholder="Ex.: k7m2x9qpaz">
+    <div class="acoes"><button class="btn primary">Continuar</button></div></form>`);
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const txt = String(new FormData(ev.target).get('cod') || '').trim();
+    const cod = (txt.match(/(?:grupo|convite)=([a-z0-9]+)/i) || [null, txt])[1].toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (cod.length < 6) { toast('Código inválido'); return; }
+    if (!(await abrirConviteGrupo(cod))) abrirConvite(cod);
+  });
+}
+
+function campoTexto(titulo, rot, valor, aoSalvar, dica = '') {
+  abrirModal(titulo, `<form id="f"><label>${rot}</label><input name="v" maxlength="77" autocomplete="off" value="${esc(valor || '')}">${dica ? `<div class="aviso">${dica}</div>` : ''}
+    <div class="acoes"><button class="btn primary">Salvar</button></div></form>`);
+  $('#f').addEventListener('submit', (ev) => { ev.preventDefault(); aoSalvar(String(new FormData(ev.target).get('v') || '').trim()); fecharModal(); });
+}
+
+// Página só de leitura (?ver=token), para quem não tem conta: abre sem login.
+async function mostrarPublico(tok) {
+  $('#login').classList.add('hidden'); $('#app').classList.add('hidden');
+  const el = $('#publico'); el.classList.remove('hidden');
+  let d = null;
+  try { d = await store.lerPublico(tok); } catch (e) { console.warn(e); }
+  if (!d) { el.innerHTML = '<main><div class="pl-topo"><span class="cap">Minhas Finanças</span><h1>Link indisponível</h1></div><p class="vazio-txt">Este link foi desligado ou não existe.</p></main>'; return; }
+  const f = (v) => brl.format(v || 0);
+  el.innerHTML = `<main>
+    <div class="pl-topo"><span class="cap">Grupo · só leitura</span><h1>${esc(d.nome)}</h1></div>
+    <div class="sec"><div class="sec-h"><h3>Quem deve para quem</h3></div>
+      ${d.transf.length ? `<div class="grp-transf">${d.transf.map((t) => `<div class="grp-t"><div class="grp-t1"><span>${esc(t.de)} <i>→</i> ${esc(t.para)}</span><b>${f(t.valor)}</b></div></div>`).join('')}</div>` : '<p class="vazio-txt">Tudo acertado. ✓</p>'}</div>
+    <div class="sec"><div class="sec-h"><h3>Saldo de cada um</h3></div><div class="card g grp-pessoas">${d.pessoas.map((p) => `<div class="grp-p"><span>${esc(p.nome)}</span><b class="${p.saldo < -0.005 ? 'neg' : p.saldo > 0.005 ? 'pos' : ''}">${p.saldo > 0.005 ? '+' : p.saldo < -0.005 ? '−' : ''}${f(Math.abs(p.saldo))}</b></div>`).join('')}</div></div>
+    <div class="sec"><div class="sec-h"><h3>Últimos gastos</h3></div><div class="list g">${d.gastos.map((s) => `<div class="row"><div class="info"><div class="t">${esc(s.descricao)}</div><div class="m">${C.dataBR(s.data)} · ${esc(s.quem)} pagou</div></div><div class="v">${f(s.valor)}</div></div>`).join('') || '<div class="row"><div class="info"><div class="m">Nenhum gasto.</div></div></div>'}</div></div>
+    <p class="rodape">Atualizado em ${new Date(d.atualizado || Date.now()).toLocaleString('pt-BR')}. Para lançar gastos, entre no app com uma conta Google.</p>
+  </main>`;
+}
+
 // ---------------- Eventos ----------------
 const ACOES = {
+  'ir-grupos': () => trocarTela('grupos'),
+  'ir-grupo': (id) => { grpAtual = id; trocarTela('grupo'); },
+  'grp-novo': () => campoTexto('Novo grupo', 'Nome do grupo', '', async (n) => {
+    if (!n) return;
+    try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome()); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
+  }, 'Ex.: Casa, Viagem para a praia, Futebol. Depois é só convidar as pessoas.'),
+  'grp-de-conexao': async () => {
+    const c = conexaoAtiva(); if (!c) return;
+    try { grpAtual = await store.criarGrupo(`Eu e ${nomeOutro(c)}`.slice(0, 40), meuNome(), c); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
+  },
+  'grp-codigo': () => codigoQualquer(),
+  'grp-gasto': (id) => formGasto(id ? (grpDados[grpAtual]?.gastos || []).find((x) => x.id === id) : null),
+  'grp-simples': (id) => { grpSimples = id === '1'; render(); },
+  'grp-pix': (k) => { const t = grpInfo(grupo()).transf[Number(k)]; if (t) pagarPix(t); },
+  'grp-cobrar': (k) => {
+    const g = grupo(); const t = grpInfo(g).transf[Number(k)]; if (!t) return;
+    const chave = g.pix && g.pix[usuario.uid];
+    const cod = chave ? G.pixCopiaECola({ chave, nome: meuNome(), valor: t.valor, descricao: g.nome }) : '';
+    compartilhar('Pix', `Oi, ${(g.nomes || {})[t.de] || ''}! Do grupo "${g.nome}", ficou ${brl.format(t.valor)} para mim.${cod ? ` Pix copia e cola:\n${cod}` : ''}`);
+    if (!chave) toast('Cadastre sua chave Pix no grupo para mandar o código junto');
+  },
+  'grp-acertar': (k) => registrarAcerto(grpInfo(grupo()).transf[Number(k)]),
+  'grp-acertar-t': () => { fecharModal(); registrarAcerto(grpPendente); grpPendente = null; },
+  'grp-copiar': () => { navigator.clipboard?.writeText(grpCodigo).then(() => toast('Código Pix copiado ✓'), () => toast('Não consegui copiar')); },
+  'grp-desacertar': (id) => { store.removerAcertoGrupo(grpAtual, id); toast('Acerto desfeito'); },
+  'grp-convidar': () => convidarGrupo(),
+  'grp-whats': () => {
+    const g = grupo(); const i = grpInfo(g);
+    const nomes = Object.fromEntries(Object.keys(i.sal).map((u) => [u, (g.nomes || {})[u] || 'Alguém']));
+    const txt = G.textoResumo(g.nome, G.simplificar(i.sal), nomes, (v) => brl.format(v)) + (g.publico ? `\n\nAcompanhe: ${location.origin}${location.pathname}?ver=${g.publico}` : '');
+    if (navigator.share) compartilhar(g.nome, txt); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  },
+  'grp-pixmeu': () => {
+    const g = grupo(); if (!g) return;
+    campoTexto('Minha chave Pix', 'Chave (CPF, celular, e-mail ou aleatória)', g.pix && g.pix[usuario.uid], (v) => {
+      store.atualizarGrupo(g.id, { [`pix.${usuario.uid}`]: v || null }).then(() => toast(v ? 'Chave Pix salva' : 'Chave removida'), (e) => toast('Não salvou: ' + (e.code || e.message)));
+    }, 'Só os membros deste grupo veem a chave. Ela entra no código Pix que eles geram para te pagar.');
+  },
+  'grp-renomear': () => {
+    const g = grupo(); if (!g) return;
+    campoTexto('Nome do grupo', 'Nome', g.nome, (v) => { if (v) store.atualizarGrupo(g.id, { nome: v.slice(0, 40) }); });
+  },
+  'grp-link': () => {
+    const g = grupo(); if (!g) return;
+    const url = (t) => `${location.origin}${location.pathname}?ver=${t}${modoLocal && new URLSearchParams(location.search).has('local') ? '&local' : ''}`;
+    if (!g.publico) {
+      const tok = tokenNovo();
+      store.atualizarGrupo(g.id, { publico: tok }).then(() => { g.publico = tok; publicarGrupo(g.id); compartilhar(`Grupo ${g.nome}`, `Acompanhe o grupo "${g.nome}" (só leitura, sem precisar de conta): ${url(tok)}`); render(); });
+      return;
+    }
+    abrirModal('Link para quem não tem conta', `<div class="aviso" style="margin-top:4px">Quem tem o link vê os nomes, o saldo de cada um e os últimos gastos do grupo, sem entrar no app. Não dá para lançar nem mudar nada.</div>
+      <div class="acoes"><button class="btn danger" id="lk-off">Desligar link</button><button class="btn primary" id="lk-env">Enviar link</button></div>`);
+    $('#lk-env').addEventListener('click', () => { fecharModal(); compartilhar(`Grupo ${g.nome}`, `Acompanhe o grupo "${g.nome}" (só leitura): ${url(g.publico)}`); });
+    $('#lk-off').addEventListener('click', () => { const t = g.publico; store.atualizarGrupo(g.id, { publico: null }).then(() => store.despublicar(t)); delete grpPublicado[t]; fecharModal(); toast('Link desligado'); });
+  },
+  'grp-sim': () => { if (store.simular?.grupo) { store.simular.grupo(grpAtual); toast('🧪 Ana e Bia entraram e a Bia lançou um churrasco'); } },
+  'grp-sair': () => {
+    const g = grupo(); if (!g) return;
+    const sozinho = g.membros.length === 1;
+    abrirModal(sozinho ? 'Apagar o grupo' : 'Sair do grupo', `<div class="aviso" style="margin-top:4px">${sozinho ? 'Você é a última pessoa do grupo: os gastos e acertos serão apagados. Não dá para desfazer.' : `Você deixa de ver o grupo ${esc(g.nome)}. Os gastos e o seu saldo continuam lá para os outros. Para voltar, é preciso um convite novo.`}</div>
+      <div class="acoes"><button class="btn" data-a="fechar-modal">Cancelar</button><button class="btn danger" id="gs-ok">${sozinho ? 'Apagar' : 'Sair'}</button></div>`);
+    $('#gs-ok').addEventListener('click', async (ev) => {
+      const b = ev.currentTarget;
+      if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Toque de novo para confirmar'; return; }
+      b.disabled = true;
+      try { if (g.publico && sozinho) await store.despublicar(g.publico); await store.sairGrupo(g); fecharModal(); toast(sozinho ? 'Grupo apagado' : 'Você saiu do grupo'); trocarTela('grupos'); }
+      catch (e) { b.disabled = false; toast('Não deu certo: ' + (e.code || e.message || e)); }
+    });
+  },
   'hj-casc': () => { hjCasc = !hjCasc; hjCascAnim = hjCasc; render(); },
   'hj-periodo': (id) => { hjPeriodo = id; render(); },
   'pl-orc': () => $('#pl-orcamentos')?.scrollIntoView({ behavior: U.reduz() ? 'auto' : 'smooth' }),
@@ -3188,7 +3560,7 @@ const ACOES = {
   'cfg-telegram': () => configTelegram(),
   'fechar-modal': () => fecharModal(),
   'ir-dividir': () => {
-    if (tela !== 'dividir') divVoltar = tela;
+    if (tela !== 'dividir') divVoltar = tela === 'mais' ? 'mais' : tela;
     const c = conexao();
     divVistoAntes = c ? Number(localStorage.getItem(vistoKey(c.id))) || 0 : 0;
     trocarTela('dividir');

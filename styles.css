@@ -1026,3 +1026,36 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }
+
+/* ----- Fase 5: grupos ----- */
+.grp-card { display: block; padding: 18px; margin-top: 12px; }
+.grp-nome { display: block; font-size: 26px; font-weight: 300; letter-spacing: -.04em; margin-top: 8px; }
+.grp-saldo { display: block; font-size: 14px; color: var(--text-2); margin-top: 6px; }
+.grp-saldo.neg { color: var(--red); }
+.grp-vazio { margin-top: 12px; line-height: 1.5; }
+.grp-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.grp-acoes .btn { flex: 1 1 auto; padding: 0 16px; }
+.grp-transf { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.grp-t { background: var(--surface); border-radius: var(--r); padding: 14px 16px; }
+.grp-t1 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 16px; }
+.grp-t1 i { font-style: normal; color: var(--muted); padding: 0 4px; }
+.grp-t1 b { font-weight: 300; font-size: 20px; letter-spacing: -.03em; white-space: nowrap; }
+.grp-t2 { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.grp-t2:empty { display: none; }
+.grp-nota { margin-top: 8px; }
+.grp-pessoas { padding: 4px 16px; }
+.grp-p { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.grp-p:first-child { border-top: 0; }
+.grp-p small { color: var(--muted); }
+.grp-p b { font-weight: 400; white-space: nowrap; }
+.grp-linha { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 6px 0 0; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
+.grp-linha span { flex: 1; min-width: 0; }
+.grp-linha input:not([type=checkbox]) { width: 110px; flex: none; padding: 10px 12px; text-align: right; }
+.grp-linha input[type=checkbox] { width: 22px; height: 22px; accent-color: #fff; flex: none; }
+.grp-parts { margin-top: 6px; }
+#g-modo { margin-top: 2px; }
+.grp-cod { width: 100%; margin-top: 12px; padding: 12px; border-radius: var(--r-sm); border: 1px solid var(--line-hi); background: rgba(255, 255, 255, .05); color: var(--text); font: 400 12px/1.4 "Geist Mono", monospace; resize: none; word-break: break-all; }
+.grp-qr { width: 220px; margin: 16px auto 0; padding: 10px; background: #fff; border-radius: var(--r-sm); color: #000; font-size: 12px; text-align: center; }
+.grp-qr:empty { display: none; }
+.grp-qr svg { width: 100%; height: auto; display: block; stroke: none; }
+#publico main { padding-top: calc(var(--st) + 10px); padding-bottom: 60px; }
