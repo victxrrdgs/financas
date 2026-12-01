@@ -274,6 +274,18 @@ function pluggyGet(caminho) {
   var r = UrlFetchApp.fetch('https://api.pluggy.ai' + caminho, { muteHttpExceptions: true, headers: { 'X-API-KEY': pluggyChave() } });
   return { code: r.getResponseCode(), body: r.getContentText() ? JSON.parse(r.getContentText()) : {} };
 }
+// GET /v2/transactions (o /transactions antigo responde 410): pagina pelo cursor `after` que vem em `next`.
+function pluggyTransacoes(conta, desde) {
+  var todas = [], after = '', paginas = 0;
+  do {
+    var r = pluggyGet('/v2/transactions?accountId=' + conta + (desde ? '&dateFrom=' + desde : '') + (after ? '&after=' + encodeURIComponent(after) : ''));
+    if (r.code >= 300) throw new Error('erro ' + r.code + ': ' + JSON.stringify(r.body).slice(0, 120));
+    todas = todas.concat(r.body.results || []);
+    var m = /(?:^|[?&])after=([^&]+)/.exec(r.body.next || '');
+    after = m ? decodeURIComponent(m[1]) : '';
+  } while (after && ++paginas < 50);
+  return todas;
+}
 function pluggyItens() { return String(PROPS.getProperty('PLUGGY_ITEMS') || '').split(',').map(function (s) { return s.trim(); }).filter(String); }
 
 // Teste: conta contas e transações de cada item (só números, sem valores nem chaves).
@@ -287,8 +299,13 @@ function testarPluggy() {
     it.contasCode = ac.code;
     if (ac.code >= 300) { it.erro = JSON.stringify(ac.body).slice(0, 200); res.itens.push(it); return; }
     it.contas = (ac.body.results || []).map(function (a) {
-      var t = pluggyGet('/transactions?accountId=' + a.id + '&pageSize=1'), t30 = pluggyGet('/transactions?accountId=' + a.id + '&pageSize=1&from=' + desde);
-      return { tipo: a.type + '/' + (a.subtype || ''), nome: a.name || '', transacoes: t.code < 300 ? t.body.total : 'erro ' + t.code, ultimos30d: t30.code < 300 ? t30.body.total : 'erro ' + t30.code };
+      var c = { tipo: a.type + '/' + (a.subtype || ''), nome: a.name || '' };
+      try {
+        var ts = pluggyTransacoes(a.id), datas = ts.map(function (x) { return String(x.date || '').slice(0, 10); }).filter(String).sort();
+        c.transacoes = ts.length; c.ultimos30d = datas.filter(function (d) { return d >= desde; }).length;
+        c.periodo = datas.length ? datas[0] + ' a ' + datas[datas.length - 1] : '';
+      } catch (e) { c.transacoes = c.ultimos30d = String(e.message); }
+      return c;
     });
     res.itens.push(it);
   });
@@ -375,14 +392,14 @@ function listarVinculos() { Logger.log(JSON.stringify(chatsVinculados())); }
 function poll() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
-  if (PROPS.getProperty('PLUGGY_TESTE') !== '2') {
-    PROPS.setProperty('PLUGGY_TESTE', '2');
+  if (PROPS.getProperty('PLUGGY_TESTE') !== '3') {
+    PROPS.setProperty('PLUGGY_TESTE', '3');
     try {
       var rp = testarPluggy(); UID = UID_DONO; fsReq('patch', 'config/pluggyTeste', paraFS({ json: JSON.stringify(rp) }));
       var tc = 0, nc = 0, linhas = (rp.itens || []).map(function (it) {
         if (!it.contas) return '• Item ' + it.n + ': erro ' + it.contasCode;
         return '• Item ' + it.n + (it.conector ? ' (' + it.conector + ', ' + it.status + ')' : '') + ': ' + it.contas.map(function (c) {
-          nc++; tc += Number(c.transacoes) || 0; return String(c.nome).replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' ['+ c.tipo + '] ' + c.transacoes + ' transações (' + c.ultimos30d + ' em 30 dias)';
+          nc++; tc += Number(c.transacoes) || 0; return esc(c.nome + ' [' + c.tipo + '] ' + c.transacoes + ' transações (' + c.ultimos30d + ' em 30 dias' + (c.periodo ? ', ' + c.periodo : '') + ')');
         }).join('; ');
       });
       responder(PROPS.getProperty('ALLOWED_CHAT'), '🏦 <b>Teste Open Finance</b>\nAutenticação: ' + rp.auth + '\nItens: ' + (rp.itens || []).length + ' · contas: ' + nc + ' · transações: ' + tc + '\n' + linhas.join('\n'));
