@@ -1,12 +1,13 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=4.1';
-import * as C from './calc.js?v=4.1';
-import * as P from './planos.js?v=4.1';
-import * as L from './lock.js?v=4.1';
-import { interpretar, marcar } from './parser.js?v=4.1';
-import { icone } from './icons.js?v=4.1';
-import * as H from './hoje.js?v=4.1';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=4.2';
+import * as C from './calc.js?v=4.2';
+import * as P from './planos.js?v=4.2';
+import * as L from './lock.js?v=4.2';
+import { interpretar, marcar } from './parser.js?v=4.2';
+import { icone } from './icons.js?v=4.2';
+import * as H from './hoje.js?v=4.2';
+import * as F from './folego.js?v=4.2';
 
-const VERSAO = '4.1';
+const VERSAO = '4.2';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -154,10 +155,10 @@ function render() {
   $('#mes-label').textContent = C.rotuloMes(ym);
   $('#avatar').classList.toggle('ativo', tela === 'conta');
   // Subtelas acendem a aba de onde se chega nelas (navegação do redesign: Hoje, Movimentos, Planejar, Mais).
-  const aba = { dividas: 'planejar', relatorios: 'mais', conta: 'mais', fluxo: 'mais', dividir: 'mais' }[tela] || tela;
+  const aba = { dividas: 'planejar', folego: 'planejar', relatorios: 'mais', conta: 'mais', fluxo: 'mais', dividir: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   const el = $('#conteudo');
-  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais }[tela]();
+  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais }[tela]();
   el.innerHTML = html;
   animarHero();
 }
@@ -351,6 +352,8 @@ function telaInicio() {
   ${precisaDeVoce(r, p, rc)}
 
   ${hjGraficoHTML()}
+
+  ${fgLinhaHoje()}
 
   ${hjCategoriasHTML()}
 
@@ -876,7 +879,9 @@ function telaPlanejar() {
   const orc = C.orcamentosMes(D, ym);
   const carts = D.carteiras;
   const h = C.ymAtual();
+  const fg = fgResumo();
   return `
+  <button class="card g fg-plan" data-a="ir" data-id="folego"><span class="chev">›</span><div class="lbl">Quantos meses eu aguento</div><div class="val ${fg.r.acaba === 0 ? 'neg' : ''}">${fgCap(fgDura(fg.r))}</div><div class="sub">${fg.quando}. Simule a vaga e cortes.</div></button>
   <div class="grid2" style="margin-top:12px">
     <button class="card g" data-a="ir" data-id="dividas"><span class="chev">›</span><div style="font-size:1.5rem">📉</div><div class="val" style="font-size:1rem;margin-top:8px">Plano das dívidas</div><div class="sub">Simulador e ordem de pagamento</div></button>
     <button class="card g" data-a="ir" data-id="fluxo"><span class="chev">›</span><div style="font-size:1.5rem">📆</div><div class="val" style="font-size:1rem;margin-top:8px">Fluxo de caixa</div><div class="sub">Saldo previsto em 60 dias</div></button>
@@ -1849,7 +1854,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=4.1');
+    const X = await import('./planilha.js?v=4.2');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -1954,6 +1959,161 @@ function miniGrafico(serie, alto = 46) {
   return `<svg viewBox="0 0 ${W} ${alto}" preserveAspectRatio="none" class="mini" style="width:100%;height:${alto}px;margin-top:8px;display:block">
     <line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 3" stroke-width="1"/>
     <polyline points="${pts}" fill="none" stroke="${Math.min(...vs) < 0 ? '#fb7185' : '#4ade80'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// ----- Quantos meses eu aguento (v4.2) -----
+// Cenário só da sessão (vaga e corte); o salário esperado fica nas preferências.
+let fgVaga = null;
+let fgCorte = 0;
+let fgSel = null;
+let fgSalario = null; // rascunho do campo enquanto digita (salva ao sair do campo)
+const fgMes = (m, longo) => (longo ? `${C.nomeMes(m).toLowerCase()} de ${m.slice(0, 4)}` : C.nomeMes(m, true).toLowerCase());
+const fgSal = () => (fgSalario ?? (Number(prefs().salarioEsperado) || 0));
+const fgCalc = (cen = {}) => F.folego(D, { comissoes: modCom(), salario: fgSal(), vaga: fgVaga, corte: fgCorte, ...cen });
+const fgCap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const fgDura = (r) => (r.acaba === -1 ? `mais de ${F.HORIZONTE} meses` : r.acaba === 0 ? 'falta já neste mês' : plural(r.acaba, 'mês', 'meses'));
+
+// Linha tocável na Hoje e card na Planejar: sempre o cenário real (sem vaga e sem corte).
+function fgResumo() {
+  const r = fgCalc({ vaga: null, corte: 0 });
+  const quando = r.acaba === -1 ? `O saldo não fica negativo até ${fgMes(r.meses[F.HORIZONTE - 1].ym, true)}`
+    : r.acaba === 0 ? `Faltam ${fmt(-r.meses[0].fim)} no fim de ${fgMes(r.meses[0].ym)}` : `Até ${fgMes(r.meses[r.acaba - 1].ym, true)}`;
+  return { r, quando };
+}
+function fgLinhaHoje() {
+  const { r, quando } = fgResumo();
+  return `<button class="fg-linha" data-a="ir" data-id="folego"><span><small>Seu dinheiro dura</small><b class="${r.acaba === 0 ? 'neg' : ''}">${fgCap(fgDura(r))}</b><small>${quando}</small></span>${hjSeta}</button>`;
+}
+
+function telaFolego() {
+  const r = fgCalc();
+  const sal = fgSal();
+  const chips = [['', 'sem vaga'], ...Array.from({ length: F.HORIZONTE }, (_, k) => [String(k), k === 0 ? 'já' : String(k)])];
+  const maxCorte = Math.ceil(Math.max(r.diaADiaBase, 1000) / 100) * 100;
+  return `<button class="link" data-a="ir" data-id="planejar" style="margin:10px 4px">‹ Voltar</button>
+  <div id="fg-vivo">${fgVivoHTML(r)}</div>
+  <section class="card g fg-ctl">
+    <h3>E se…</h3>
+    <div class="fg-c">
+      <div class="fg-ch"><b>A vaga demorar</b><output id="fg-o-vaga">${fgVagaTxt(r)}</output></div>
+      <small>A partir desse mês entra o salário e o seguro-desemprego para.</small>
+      <div class="fg-chips" role="group" aria-label="Em quantos meses começa a vaga">${chips.map(([v, t]) => `<button data-a="fg-vaga" data-id="${v}" aria-pressed="${String(fgVaga ?? '') === v}" aria-label="${v === '' ? 'Sem vaga' : v === '0' ? 'Vaga já neste mês' : `Vaga em ${plural(Number(v), 'mês', 'meses')}`}">${t}</button>`).join('')}</div>
+      <label class="fg-sal" ${fgVaga === null ? 'hidden' : ''}><span>Salário líquido</span><input id="fg-sal" inputmode="decimal" autocomplete="off" value="${sal ? sal.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" placeholder="0,00"></label>
+      <div class="fg-ef" id="fg-ef-vaga">${fgEfeito(r, 'vaga')}</div>
+    </div>
+    <div class="fg-c">
+      <div class="fg-ch"><b>Eu gastar menos</b><output id="fg-o-corte">${fmt(fgCorte)}/mês</output></div>
+      <small>Hoje o dia a dia fica em ${fmt(r.diaADiaBase)}/mês (média de 3 meses). Vale também cancelar uma assinatura.</small>
+      <input type="range" id="fg-corte" min="0" max="${maxCorte}" step="50" value="${fgCorte}" aria-label="Quanto gastar a menos por mês">
+      <div class="fg-ef" id="fg-ef-corte">${fgEfeito(r, 'corte')}</div>
+    </div>
+  </section>
+  <section class="card g fg-expl">
+    <h3>De onde vem a conta</h3>
+    <p>Começa com o <b>saldo das carteiras hoje</b>. Cada mês soma as <b>entradas previstas</b> (o seguro-desemprego até a última parcela e o salário, se você marcar a vaga) e tira as <b>contas em aberto e fixas</b>, as <b>faturas</b> com as parcelas e assinaturas, e o <b>dia a dia</b> pela média dos 3 meses anteriores. Dívidas parceladas saem da conta quando a última parcela passa.</p>
+  </section>`;
+}
+
+function fgVagaTxt(r) {
+  if (fgVaga === null) return 'sem vaga';
+  return fgVaga === 0 ? `já em ${fgMes(r.meses[0].ym)}` : `${plural(fgVaga, 'mês', 'meses')} · ${fgMes(r.meses[fgVaga].ym)}`;
+}
+
+// "Sem isso: 3 meses. Com isso: 5 meses." Compara com o mesmo cenário sem aquele controle.
+function fgEfeito(r, qual) {
+  if (qual === 'vaga' && fgVaga === null) return '';
+  if (qual === 'corte' && !fgCorte) return '';
+  if (qual === 'vaga' && !fgSal()) return '<span class="fraco">Informe o salário para ver o efeito.</span>';
+  const sem = fgCalc(qual === 'vaga' ? { vaga: null } : { corte: 0 });
+  if (sem.acaba === r.acaba) {
+    if (r.volta >= 0 && r.volta !== sem.volta) return `Ainda falta em ${fgMes(r.meses[r.acaba].ym)}, mas o saldo <b>volta ao positivo em ${fgMes(r.meses[r.volta].ym)}</b>${sem.volta >= 0 ? ` (sem isso, em ${fgMes(sem.meses[sem.volta].ym)})` : ''}.`;
+    const k = F.HORIZONTE - 1;
+    const d = C.r2(r.meses[k].fim - sem.meses[k].fim);
+    return d > 0 ? `<span class="fraco">${r.acaba >= 0 ? 'Ainda falta no mesmo mês' : 'Já não faltava'}, mas em ${fgMes(r.meses[k].ym)} o saldo fica ${fmt(d)} maior.</span>` : '';
+  }
+  return `Sem isso: ${fgDura(sem)}. Com isso: <b>${fgDura(r)}</b>.`;
+}
+
+function fgVivoHTML(r) {
+  const n = r.meses.length;
+  const k0 = fgSel ?? (r.acaba >= 0 ? r.acaba : 0);
+  let val; let cls = ''; let suf; let sub;
+  if (r.acaba === -1) { val = `${F.HORIZONTE}+`; cls = 'ok'; suf = 'meses'; sub = fgVaga !== null ? `Com a vaga em ${fgMes(r.meses[fgVaga].ym, true)}, o saldo não fica negativo nos próximos ${F.HORIZONTE} meses.` : `O saldo não fica negativo nos próximos ${F.HORIZONTE} meses.`; }
+  else if (r.acaba === 0) { val = '0'; cls = 'neg'; suf = 'meses'; sub = `Já no fim de ${fgMes(r.meses[0].ym, true)} <span class="neg">faltam ${fmt(-r.meses[0].fim)}</span>.`; }
+  else { val = String(r.acaba); suf = r.acaba === 1 ? 'mês' : 'meses'; sub = `Dá até <b>${fgMes(r.meses[r.acaba - 1].ym, true)}</b>. No fim de ${fgMes(r.meses[r.acaba].ym)} <span class="neg">faltam ${fmt(-r.meses[r.acaba].fim)}</span>.`; }
+  if (r.acaba >= 0 && r.volta >= 0) sub += ` Volta ao positivo em ${fgMes(r.meses[r.volta].ym, true)}.`;
+  const aviso = r.seguroSemFim
+    ? '<div class="aviso fg-aviso">O seguro-desemprego está cadastrado sem data de fim, então a conta supõe que ele não para. <button class="link" data-a="recorrencias">Encerrar na última parcela</button></div>' : '';
+  // Régua: barras do saldo no fim de cada mês; o zero sobe quando há falta
+  const H0 = 150;
+  const mx = Math.max(1, ...r.meses.map((x) => x.fim));
+  const mn = Math.min(0, ...r.meses.map((x) => x.fim));
+  const z = H0 * (mn < 0 ? Math.min(0.45, -mn / (mx - mn)) : 0);
+  const eP = (H0 - z) / mx; const eN = mn < 0 ? z / -mn : 0;
+  const barras = r.meses.map((x, k) => {
+    const h = x.fim >= 0 ? Math.max(2, x.fim * eP) : Math.max(2, -x.fim * eN);
+    const bar = x.fim >= 0 ? `<i class="p" style="bottom:${z.toFixed(1)}px;height:${h.toFixed(1)}px"></i>` : `<i class="n" style="bottom:${(z - h).toFixed(1)}px;height:${h.toFixed(1)}px"></i>`;
+    return `<button class="fg-mes ${k === k0 ? 'sel' : ''}" data-a="fg-mes" data-id="${k}" aria-pressed="${k === k0}" aria-label="${fgMes(x.ym, true)}: saldo de ${fmt(x.fim)} no fim do mês">${bar}</button>`;
+  }).join('');
+  const rot = r.meses.map((x) => (x.ym.endsWith('-01') ? `<span class="ano">jan<small>'${x.ym.slice(2, 4)}</small></span>` : `<span>${C.nomeMes(x.ym, true).slice(0, 3).toLowerCase()}</span>`)).join('');
+  // Marcas acima das barras; quando ficam a menos de 3 meses uma da outra, a seguinte sobe um degrau.
+  const marcas = [];
+  if (r.acaba > 0) marcas.push([r.acaba, 'fim', 'acaba']);
+  if (fgVaga !== null) marcas.push([fgVaga, 'vaga', 'vaga']);
+  if (r.ultimoSeguro >= 0 && !r.seguroSemFim) marcas.push([r.ultimoSeguro, 'seg', 'último seguro']);
+  const usados = [];
+  const pinos = marcas.map(([k, c, t]) => {
+    const nivel = usados.filter((u) => Math.abs(u - k) < 3).length; usados.push(k);
+    const pos = k <= 1 ? `left:${((k / n) * 100).toFixed(2)}%;transform:none` : k >= n - 2 ? `right:${(((n - 1 - k) / n) * 100).toFixed(2)}%;left:auto;transform:none` : `left:${(((k + 0.5) / n) * 100).toFixed(2)}%`;
+    return `<span class="fg-pin ${c}" style="${pos};bottom:${nivel * 16}px">${t}</span>`;
+  });
+  const altPinos = 30 + 16 * Math.max(0, ...pinos.map((_, i) => usados.slice(0, i).filter((u) => Math.abs(u - usados[i]) < 3).length));
+  // Conta do mês escolhido
+  const x = r.meses[k0];
+  const lin = (t, v, sinal) => `<div><span>${sinal} ${t}</span><span>${fmt(v)}</span></div>`;
+  const lista = (l) => l.map((e) => `<div class="fg-sub"><span>${esc(e.t)} · ${C.dataBR(e.d)}</span><span>${fmt(e.v)}</span></div>`).join('');
+  const det = `<div class="fg-det">
+    <div class="fg-dt">${fgMes(x.ym, true)}${fgSel === null ? ' · toque num mês para trocar' : ''}</div>
+    <div><span>Saldo no começo${k0 === 0 ? ' (hoje)' : ''}</span><span>${fmt(x.ini)}</span></div>
+    ${x.seguro ? lin('Seguro-desemprego', x.seguro, '+') : ''}
+    ${x.salario ? lin('Salário', x.salario, '+') : ''}
+    ${x.totalEntradas ? lin('Outras entradas', x.totalEntradas, '+') + lista(x.entradas) : ''}
+    ${x.totalContas ? lin('Contas', x.totalContas, '−') + lista(x.contas) : ''}
+    ${x.totalFaturas ? lin('Faturas', x.totalFaturas, '−') + lista(x.faturas) : ''}
+    ${x.diaADia ? lin(`Dia a dia${k0 === 0 ? ' (resto do mês)' : ''}`, x.diaADia, '−') : ''}
+    ${x.corte ? lin('Gastando menos', x.corte, '+') : ''}
+    <div class="fg-tot"><span>Saldo no fim</span><span class="${x.fim < 0 ? 'neg' : ''}">${fmt(x.fim)}</span></div>
+  </div>`;
+  return `<div class="hero2 fg-hero" aria-live="polite">
+    <span class="h2-lbl">Seu dinheiro dura</span>
+    <span class="h2-linha"><span class="hero-val ${cls}">${val}</span><span class="h2-suf">${suf}</span></span>
+    <span class="h2-sub">${sub}</span>
+  </div>
+  ${aviso}
+  <section class="card g fg-card">
+    <h3>Mês a mês</h3>
+    <div class="fg-s">Saldo no fim de cada mês. Toque num mês para ver a conta.</div>
+    <div class="fg-regua">
+      <div class="fg-pinos" style="height:${altPinos}px">${pinos.join('')}</div>
+      <div class="fg-barras" style="grid-template-columns:repeat(${n},1fr)" role="group" aria-label="Saldo no fim de cada mês">${barras}<span class="fg-zero" style="bottom:${z.toFixed(1)}px"></span></div>
+      <div class="fg-rot" style="grid-template-columns:repeat(${n},1fr)">${rot}</div>
+    </div>
+    <div class="hj-leg"><span><i style="background:var(--lime)"></i>sobra</span><span><i style="background:var(--red)"></i>falta</span>${r.ultimoSeguro >= 0 && !r.seguroSemFim ? '<span><i style="background:var(--amber)"></i>último seguro</span>' : ''}</div>
+    ${det}
+  </section>`;
+}
+
+// Atualiza só a parte de cima e os textos dos controles, para não perder o arrasto do controle nem o foco do campo.
+function fgAtualizar() {
+  const v = $('#fg-vivo'); if (!v) return;
+  const r = fgCalc();
+  v.innerHTML = fgVivoHTML(r);
+  $('#fg-o-vaga').textContent = fgVagaTxt(r);
+  $('#fg-o-corte').textContent = `${fmt(fgCorte)}/mês`;
+  $('#fg-ef-vaga').innerHTML = fgEfeito(r, 'vaga');
+  $('#fg-ef-corte').innerHTML = fgEfeito(r, 'corte');
+  $$('[data-a="fg-vaga"]').forEach((b) => b.setAttribute('aria-pressed', String(String(fgVaga ?? '') === b.dataset.id)));
+  const s = $('.fg-sal'); if (s) s.hidden = fgVaga === null;
 }
 
 function telaFluxo() {
@@ -2613,6 +2773,8 @@ const ACOES = {
   'hj-passo': (id) => { if (hjAbertos.has(id)) hjAbertos.delete(id); else hjAbertos.add(id); render(); },
   'hj-reserva': (id) => { salvarPrefs({ reserva: Math.max(0, (Number(prefs().reserva) || 0) + Number(id)) }); },
   'hj-todas': () => { hjTodas = !hjTodas; render(); },
+  'fg-vaga': (id) => { fgVaga = id === '' ? null : Number(id); fgAtualizar(); if (fgVaga !== null && !fgSal()) $('#fg-sal')?.focus(); },
+  'fg-mes': (id) => { fgSel = fgSel === Number(id) ? null : Number(id); fgAtualizar(); },
   'novo-boleto': () => formBoleto(),
   'novo-financiamento': () => formFinanciamento(),
   'editar-financiamento': (id) => { const r = D.recorrentes.find((x) => x.id === id); if (r) formFinanciamento(r); },
@@ -2762,7 +2924,12 @@ function ligarEventos() {
     if (!e.target.matches || !e.target.matches('#hj-chart') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault(); hjMoverCursor(hjCursor + (e.key === 'ArrowRight' ? 1 : -1));
   });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'fg-corte') { fgCorte = Number(e.target.value) || 0; fgAtualizar(); }
+    if (e.target.id === 'fg-sal') { const v = C.parseValor(e.target.value); fgSalario = v > 0 ? v : 0; fgAtualizar(); }
+  });
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'fg-sal') { salvarPrefs({ salarioEsperado: fgSalario || 0 }); fgSalario = null; return; }
     if (e.target.matches('[data-plano]')) {
       const f = new FormData($('#f-plano'));
       salvarPrefs({ planoValor: C.parseValor(f.get('aporte')) || 0, planoEstrategia: f.get('estrategia') || 'avalanche' });

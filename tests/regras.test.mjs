@@ -93,3 +93,92 @@ test('hoje: categorias comparam o mês com a média dos 3 anteriores', () => {
   assert.equal(l.length, 1);
   assert.equal(l[0].valor, 500);
 });
+
+// ----- Quantos meses eu aguento (v4.2) -----
+import * as F from '../folego.js';
+
+// Dados relativos ao mês atual: as recorrências começam no mês que vem, para não depender do dia de hoje.
+function cenarioFolego({ saldo = 3000, seguroAte = 2, fim = true } = {}) {
+  const m1 = C.somarMes(C.ymAtual(), 1);
+  return {
+    contas: [], entradas: [], compras: [], faturas: [], transferencias: [], comissoes: [], config: [], divGastos: [],
+    carteiras: [{ id: 'c1', nome: 'Conta', tipo: 'banco', saldoInicial: saldo }],
+    recorrentes: [
+      { id: 'seg', tipo: 'entrada', descricao: 'Seguro-desemprego', valor: 2000, dia: 15, inicio: m1, fim: fim ? C.somarMes(m1, seguroAte - 1) : null },
+      { id: 'alu', tipo: 'conta', descricao: 'Aluguel', valor: 1500, dia: 15, inicio: m1, fim: null },
+    ],
+  };
+}
+
+test('fôlego: reconhece o seguro-desemprego pela descrição', () => {
+  assert.ok(F.ehSeguro('Seguro-desemprego'));
+  assert.ok(F.ehSeguro('seguro desemprego 3/5'));
+  assert.ok(!F.ehSeguro('Seguro da moto'));
+});
+
+test('fôlego: o dinheiro acaba quando o seguro para e marca a última parcela', () => {
+  const r = F.folego(cenarioFolego());
+  assert.equal(r.meses.length, F.HORIZONTE);
+  assert.equal(r.ultimoSeguro, 2);              // seguro nos meses 1 e 2
+  // 3000 → (m1) +2000 −1500 = 3500 → (m2) 4000 → (m3) 2500 → (m4) 1000 → (m5) −500
+  assert.equal(r.meses[4].fim, 1000);
+  assert.equal(r.acaba, 5);
+  assert.equal(F.mesesQueDura(r), 5);
+  assert.equal(r.seguroSemFim, false);
+});
+
+test('fôlego: cortar gastos e conseguir a vaga empurram o fim', () => {
+  const D = cenarioFolego();
+  const base = F.folego(D);
+  const corte = F.folego(D, { corte: 500 });     // 500 a menos por mês sobre o aluguel de 1500
+  assert.equal(corte.meses[5].corte, 500);
+  assert.equal(corte.meses[5].fim, C.r2(base.meses[5].fim + 2500));
+  assert.equal(corte.acaba, 8);                  // saldo no fim: 2000, 1000, 0 (ainda não falta), −1000
+  assert.ok(F.folego(D, { corte: 5000 }).meses[5].corte <= 1500); // não corta mais do que o mês gasta
+  const vaga = F.folego(D, { vaga: 2, salario: 3000 });
+  assert.equal(vaga.meses[2].seguro, 0);        // com a vaga o seguro para
+  assert.equal(vaga.meses[2].salario, 3000);
+  assert.equal(vaga.acaba, -1);
+  assert.equal(F.mesesQueDura(vaga), F.HORIZONTE);
+});
+
+test('fôlego: dia a dia é a média das compras e contas avulsas e o corte sai dele', () => {
+  const D = cenarioFolego({ saldo: 10000 });
+  const ym = C.ymAtual();
+  D.contas.push({ id: 'x', descricao: 'Farmácia', valor: 300, data: `${C.somarMes(ym, -1)}-20`, pago: true });
+  D.contas.push({ id: 'alu_' + C.somarMes(ym, -1), descricao: 'Aluguel', valor: 1500, data: `${C.somarMes(ym, -1)}-15`, pago: true });
+  D.carteiras.push({ id: 'nu', nome: 'Nu', tipo: 'cartao', fechamento: 1, vencimento: 8 });
+  D.compras.push({ id: 'y', carteiraId: 'nu', descricao: 'Mercado', valor: 300, parcelas: 1, data: `${C.somarMes(ym, -2)}-20` });
+  assert.equal(F.diaADia(D, ym), 300);          // (300 + 300) ÷ 2 meses com gasto; o aluguel recorrente não entra
+  const r = F.folego(D, { corte: 100 });
+  assert.equal(r.meses[1].diaADia, 300);
+  assert.equal(r.meses[1].corte, 100);
+});
+
+test('fôlego: avisa quando o seguro não tem data de fim', () => {
+  const r = F.folego(cenarioFolego({ fim: false }));
+  assert.equal(r.seguroSemFim, true);
+  assert.equal(r.ultimoSeguro, F.HORIZONTE - 1);
+});
+
+test('fôlego: conta fixa lançada à mão não entra de novo no dia a dia', () => {
+  const D = cenarioFolego();
+  const ym = C.ymAtual();
+  D.contas.push({ id: 'i1', descricao: 'Internet', valor: 100, data: `${C.somarMes(ym, -1)}-03`, pago: true });
+  D.contas.push({ id: 'i2', descricao: 'Internet', valor: 100, data: `${C.somarMes(ym, 1)}-03`, pago: false });
+  D.contas.push({ id: 'f1', descricao: 'Farmácia', valor: 80, data: `${C.somarMes(ym, -1)}-12`, pago: true });
+  assert.equal(F.diaADia(D, ym), 80);
+});
+
+test('fôlego: renegociação não conta como gasto do dia a dia e a vaga mostra quando o saldo volta', () => {
+  const D = cenarioFolego({ saldo: 0 });
+  const ym = C.ymAtual();
+  D.carteiras.push({ id: 'it', nome: 'Itaú', tipo: 'cartao', fechamento: 1, vencimento: 8 });
+  D.compras.push({ id: 'rn', carteiraId: 'it', descricao: 'Renegociação Itaú', valor: 746.56, parcelas: 4, data: `${C.somarMes(ym, -1)}-20`, categoria: 'Cartão de crédito' });
+  assert.equal(F.diaADia(D, ym), 0);
+  D.compras = [];
+  D.recorrentes[1].valor = 2500;                 // aluguel maior que o seguro: falta já no mês 1
+  const r = F.folego(D, { vaga: 3, salario: 4000 });
+  assert.equal(r.acaba, 1);
+  assert.equal(r.volta, 3);                      // −500, −1000 e, com o salário no mês 3, +500
+});
