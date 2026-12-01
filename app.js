@@ -1,15 +1,16 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.4';
-import * as C from './calc.js?v=5.4';
-import * as P from './planos.js?v=5.4';
-import * as L from './lock.js?v=5.4';
-import { interpretar, marcar } from './parser.js?v=5.4';
-import { icone } from './icons.js?v=5.4';
-import * as H from './hoje.js?v=5.4';
-import * as F from './folego.js?v=5.4';
-import * as V from './dividas.js?v=5.4';
-import * as U from './ui.js?v=5.4';
-import * as G from './grupos.js?v=5.4';
-import * as K from './caixa.js?v=5.4';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.5';
+import * as C from './calc.js?v=5.5';
+import * as P from './planos.js?v=5.5';
+import * as L from './lock.js?v=5.5';
+import { interpretar, marcar } from './parser.js?v=5.5';
+import { icone, vigiarEmojis } from './icons.js?v=5.5';
+import * as H from './hoje.js?v=5.5';
+import * as F from './folego.js?v=5.5';
+import * as V from './dividas.js?v=5.5';
+import * as U from './ui.js?v=5.5';
+import * as G from './grupos.js?v=5.5';
+import * as K from './caixa.js?v=5.5';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.5';
 
 const VERSAO = '5.1';
 
@@ -70,7 +71,14 @@ function carteiraPadrao() {
 
 // ---------------- Inicialização ----------------
 async function iniciar() {
-  store = await criarStore();
+  try { store = await criarStore(); } catch (e) {
+    // Sem o SDK do Firebase (sem rede na 1ª abertura, CDN fora): o login avisa e oferece tentar de novo.
+    console.warn(e);
+    $('#login-erro').textContent = 'Servidor indisponível agora. Confira a internet.';
+    $('#btn-login').textContent = 'Tentar de novo';
+    $('#btn-login').addEventListener('click', () => location.reload());
+    return;
+  }
   // Link só de leitura de um grupo (?ver=token): abre sem login.
   const ver = new URLSearchParams(location.search).get('ver');
   if (ver) { mostrarPublico(ver.replace(/[^a-z0-9]/gi, '')); return; }
@@ -491,10 +499,10 @@ function hjGraficoHTML() {
       ${pontos}${marcas}
       <circle class="pop" style="--d:1.3s" cx="${x(pior).toFixed(1)}" cy="${y(serie[pior].s).toFixed(1)}" r="4.5" fill="var(--red)"/>
       ${pior !== N ? `<circle class="pop" style="--d:1.8s" cx="${x(N).toFixed(1)}" cy="${y(serie[N].s).toFixed(1)}" r="4.5" fill="var(--lime)"/>` : ''}
-      <g><line id="hj-cl" y1="${T}" y2="${H - B}" x1="${x(hjCursor).toFixed(1)}" x2="${x(hjCursor).toFixed(1)}" stroke="#555" stroke-width="1"/><circle id="hj-cc" cx="${x(hjCursor).toFixed(1)}" cy="${y(serie[hjCursor].s).toFixed(1)}" r="5" fill="var(--text)" stroke="var(--bg)" stroke-width="2"/></g>
+      <g><line id="hj-cl" y1="${T}" y2="${H - B}" x1="${x(hjCursor).toFixed(1)}" x2="${x(hjCursor).toFixed(1)}" stroke="var(--faint)" stroke-width="1"/><circle id="hj-cc" cx="${x(hjCursor).toFixed(1)}" cy="${y(serie[hjCursor].s).toFixed(1)}" r="5" fill="var(--text)" stroke="var(--bg)" stroke-width="2"/></g>
     </svg>
     ${alerta}
-    <div class="hj-leg"><span><i style="background:var(--text)"></i>Entrada</span><span><i style="background:#5a5a5a"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Mais apertado</span><span><i style="background:var(--lime)"></i>Em 30 dias</span></div>
+    <div class="hj-leg"><span><i style="background:var(--text)"></i>Entrada</span><span><i style="background:var(--faint)"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Mais apertado</span><span><i style="background:var(--lime)"></i>Em 30 dias</span></div>
     <button class="hj-link" data-a="ir" data-id="fluxo">Ver fluxo de 60 dias →</button>
   </section>`;
 }
@@ -779,7 +787,7 @@ function telaComissoes() {
   ${vendas.length ? `<div class="sec"><div class="sec-h"><h3>Vendas fechadas em ${C.nomeMes(ym).toLowerCase()}</h3></div><div class="list g">
     ${vendas.map((c) => `<div class="row clic" data-a="editar-comissao" data-id="${c.id}"><div class="ic" style="--c:#60a5fa">🤝</div>
       <div class="info"><div class="t">${esc(c.empresa)}</div><div class="m">${esc(c.produto || '—')} · ${C.dataBR(c.dataVenda)} · ${String(c.percentual).replace('.', ',')}%</div></div>
-      <div style="text-align:right"><div class="v">${fmt(c.valorVenda)}</div><div class="m" style="color:var(--muted);font-size:.74rem">comissão ${fmt(C.soma(c.parcelas || []))}</div></div></div>`).join('')}
+      <div style="text-align:right"><div class="v">${fmt(c.valorVenda)}</div><div class="m t-r" style="color:var(--muted)">comissão ${fmt(C.soma(c.parcelas || []))}</div></div></div>`).join('')}
   </div></div>` : ''}`;
 }
 
@@ -1019,7 +1027,7 @@ function telaPlanejar() {
       return `<button class="meta g" data-a="editar-meta" data-id="${m.id}">
         ${anel(pct, m.cor || '#c6f432', esc(m.emoji || '🎯'))}
         <div class="info"><div class="t">${esc(m.nome)}</div>
-        <div class="v">${fmt(m.guardado)} <span style="color:var(--faint);font-weight:500">de ${fmt(m.alvo)}</span></div>
+        <div class="v">${fmt(m.guardado)} <span class="t-r" style="color:var(--faint)">de ${fmt(m.alvo)}</span></div>
         <div class="m">${pct >= 100 ? '🎉 Meta atingida!' : `${pct}%${ritmo}`}</div></div>
       </button>`;
     }).join('') : '<div class="vazio g"><span class="big">🏝️</span>Crie metas como viagem ou reserva de emergência.</div>'}
@@ -1065,7 +1073,7 @@ function telaRelatorios() {
   const bars = `<div class="bars">${serie.map((s) => `<div class="col ${s.ym === ym ? 'atual' : ''}">
       <div class="pair"><i class="in" style="height:${(s.entrou / max) * 100}%" title="Entrou ${fmt(s.entrou)}"></i><i class="out" style="height:${(s.saiu / max) * 100}%" title="Saiu ${fmt(s.saiu)}"></i></div>
       <span>${C.nomeMes(s.ym, true)}</span></div>`).join('')}</div>
-    <div class="leg-inline"><span><i style="background:#4ade80"></i>Entrou</span><span><i style="background:#ff6b5a"></i>Contas do mês</span></div>`;
+    <div class="leg-inline"><span><i style="background:var(--green)"></i>Entrou</span><span><i style="background:var(--text-2)"></i>Contas do mês</span></div>`;
   const comDados = serie.filter((s) => s.entrou || s.saiu);
   const media = comDados.length ? comDados.reduce((t, s) => t + (s.entrou - s.saiu), 0) / comDados.length : 0;
 
@@ -1083,9 +1091,9 @@ function telaRelatorios() {
       <div style="text-align:right"><div class="v">${fmt(a)}</div>${delta}</div></div>`;
   }).join('') : '<div class="sub">Sem dados para comparar.</div>';
 
-  return `
+  return `${subTopo('Mais · Relatórios', 'mais')}
   <div class="card g" style="margin-top:12px"><div class="lbl">Para onde foi o dinheiro</div><div class="val">${C.nomeMes(ym)}</div>${donut}</div>
-  <div class="card g"><div class="lbl">Últimos 6 meses</div><div class="val ${media < 0 ? 'neg' : 'pos'}">${fmt(media)}<span style="font-size:.8rem;color:var(--muted);font-weight:500"> sobra média/mês</span></div>${bars}</div>
+  <div class="card g"><div class="lbl">Últimos 6 meses</div><div class="val ${media < 0 ? 'neg' : 'pos'}">${fmt(media)}<span class="t-r" style="color:var(--muted)"> sobra média/mês</span></div>${bars}</div>
   <div class="card g cmp"><div class="lbl">Comparado a ${C.nomeMes(C.somarMes(ym, -1)).toLowerCase()}</div>${cmp}</div>
   ${modCom() ? relatorioComissoes() : ''}
   <div class="sec">${heatmap()}</div>`;
@@ -1100,13 +1108,13 @@ function relatorioComissoes() {
     if (!l.length) return '<div class="sub">Sem vendas ainda.</div>';
     const top = l[0][1] || 1;
     return l.map(([k, v]) => `<div class="cat" style="padding:10px 0;border:0">
-      <div class="cat-top" style="display:flex;justify-content:space-between;font-size:.88rem"><span>${icone} ${esc(k)}</span><b>${fmt(v)}</b></div>
-      <div class="barra" style="margin-top:6px;height:6px"><div style="width:${Math.round((v / top) * 100)}%;background:linear-gradient(90deg,#fbbf24,#ff7a45)"></div></div></div>`).join('');
+      <div class="cat-top t-tx" style="display:flex;justify-content:space-between"><span>${icone} ${esc(k)}</span><b>${fmt(v)}</b></div>
+      <div class="barra" style="margin-top:6px;height:6px"><div style="width:${Math.round((v / top) * 100)}%;background:var(--text-2)"></div></div></div>`).join('');
   };
   return `
   <div class="card g"><div class="lbl">💼 Comissões recebidas · 6 meses</div><div class="val pos">${fmt(total)}</div>
     <div class="bars">${serie.map((s) => `<div class="col ${s.ym === ym ? 'atual' : ''}"><div class="pair">
-      <i style="width:55%;max-width:26px;height:${(s.valor / max) * 100}%;background:linear-gradient(180deg,#fbbf24,#ff7a45)" title="${fmt(s.valor)}"></i></div>
+      <i style="width:55%;max-width:26px;height:${(s.valor / max) * 100}%;background:var(--text-2)" title="${fmt(s.valor)}"></i></div>
       <span>${C.nomeMes(s.ym, true)}</span></div>`).join('')}</div></div>
   <div class="card g"><div class="lbl">Comissão por empresa</div>${rank('empresa', '🏢')}</div>
   <div class="card g"><div class="lbl">Comissão por produto</div>${rank('produto', '📦')}</div>`;
@@ -1290,6 +1298,7 @@ function telaRegras() {
 const IA_URL = 'https://script.google.com/macros/s/AKfycbxBw9hyAWU0R74u51aJYCu83IV-ezB6vBfy1r41PuceBeOpX7A4s_5nYs3czhmMfU1B/exec';
 const IA_AVISO = 'Só totais (sem nomes de lugares, pessoas ou contas) vão para o Gemini, do Google. No plano grátis o Google pode usar esses dados para melhorar o produto. Dá para desligar em Mais.';
 let iaCarregando = false;
+let iaFora = ''; // dia em que a IA não respondeu: o card some até amanhã (ou até recarregar o app)
 
 // Os mesmos números do app, só agregados.
 function iaTotais() {
@@ -1309,16 +1318,18 @@ function iaTotais() {
 
 async function iaPedir(tipo, pergunta = '') {
   if (modoLocal) { await new Promise((r) => setTimeout(r, 400)); return tipo === 'insight' ? 'Modo local: Restaurantes está 40% acima da média. Segurar o delivery até sexta deixa R$ 60 a mais por dia.' : `Modo local: resposta de teste para "${pergunta}".`; }
-  const token = await store.tokenId();
-  const r = await fetch(IA_URL, { method: 'POST', body: JSON.stringify({ ia: tipo, token, totais: iaTotais(), pergunta }) });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.erro || 'sem resposta');
+  const token = await comTempo(store.tokenId(), 10000, 'IA');
+  // O Apps Script tem partida a frio e o Gemini às vezes tenta de novo: 25 s de limite.
+  const r = await buscar(IA_URL, { method: 'POST', body: JSON.stringify({ ia: tipo, token, totais: iaTotais(), pergunta }) }, 25000, 'IA');
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok || !j.texto) throw new Error(j.erro || 'IA indisponível agora');
   return j.texto;
 }
 
 function iaCardHTML() {
   if (prefs().iaDesligada) return '';
   const ins = D.insights.find((x) => x.id === C.hojeISO());
+  if (!ins && iaFora === C.hojeISO()) return '';
   return `<section class="card g ia-card">
     <div class="pl-h"><span class="cap">Insight do dia</span><span class="ia-tag">IA</span></div>
     ${ins ? `<p class="ia-txt">${esc(ins.texto)}</p>`
@@ -1335,7 +1346,7 @@ async function iaInsight() {
   try {
     const texto = await iaPedir('insight');
     await store.definir('insights', C.hojeISO(), { texto, criadoEm: Date.now() });
-  } catch (e) { toast('Não deu para gerar agora: ' + (e.message || e)); }
+  } catch (e) { console.warn('IA', e); iaFora = C.hojeISO(); toast('Insight indisponível agora'); }
   iaCarregando = false; render();
 }
 
@@ -1355,7 +1366,7 @@ function iaPergunte() {
     const q = $('#ia-q').value.trim(); if (!q) return;
     const out = $('#ia-resp'); const bt = f.querySelector('.btn.primary');
     out.textContent = 'Pensando…'; out.classList.add('on'); bt.disabled = true;
-    try { out.textContent = await iaPedir('pergunta', q); } catch (e) { out.textContent = 'Não deu para responder agora: ' + (e.message || e); }
+    try { out.textContent = await iaPedir('pergunta', q); } catch (e) { console.warn('IA', e); out.textContent = 'Indisponível agora. Tente de novo daqui a pouco.'; }
     bt.disabled = false;
   });
   setTimeout(() => $('#ia-q').focus(), 50);
@@ -1848,10 +1859,10 @@ function formMeta(m) {
   const pct = m.alvo > 0 ? Math.round((m.guardado / m.alvo) * 100) : 0;
   abrirModal(novo ? 'Nova meta' : m.nome, `
     ${novo ? '' : `<div style="display:flex;align-items:center;gap:16px;margin:6px 0 4px">${anel(pct, m.cor, esc(m.emoji))}
-      <div><div class="val" style="font-size:1.5rem;font-weight:700">${fmt(m.guardado)}</div><div class="sub" style="color:var(--muted)">de ${fmt(m.alvo)} · ${pct}%</div></div></div>
+      <div><div class="val t-t">${fmt(m.guardado)}</div><div class="sub" style="color:var(--muted)">de ${fmt(m.alvo)} · ${pct}%</div></div></div>
       <form id="fm"><label>Movimentar</label><input name="mov" inputmode="decimal" placeholder="R$ 0,00">
       <div class="acoes" style="margin-top:10px"><button type="button" class="btn" data-mov="-1">− Retirar</button><button type="button" class="btn primary" data-mov="1">+ Guardar</button></div></form>
-      <div class="lbl-f" style="margin-top:22px;font-weight:600;color:var(--text)">Editar meta</div>`}
+      <div class="lbl-f" style="margin-top:22px;color:var(--text)">Editar meta</div>`}
     <form id="f">
       <label>Ícone</label>
       <div class="seg" style="flex-wrap:wrap">${emojis.map((e) => `<label style="flex:0 0 calc(20% - 4px)"><input type="radio" name="emoji" value="${e}" ${m.emoji === e ? 'checked' : ''}>${e}</label>`).join('')}</div>
@@ -1892,7 +1903,7 @@ function gerenciarRecorrencias() {
       <div class="ic" style="--c:${r.tipo === 'entrada' ? '#4ade80' : C.catInfo(r.categoria).c}">${icone(r.tipo === 'entrada' ? '💰' : C.catInfo(r.categoria).e)}</div>
       <div class="info"><div class="t">${esc(r.descricao)}</div><div class="m">Todo dia ${r.dia}${r.tipo === 'compra' ? ` · 💳 ${esc(carteira(r.carteiraId)?.nome || 'cartão removido')}` : ''}${r.fim ? ' · até ' + C.rotuloMes(r.fim).toLowerCase() : ''}</div></div>
       <div class="v ${r.tipo === 'entrada' ? 'pos' : ''}">${fmt(r.valor)}</div>
-      ${r.fim ? '' : `<button class="btn danger" style="flex:0;padding:8px 12px;font-size:.8rem" data-encerrar="${r.id}">Encerrar</button>`}
+      ${r.fim ? '' : `<button class="btn danger t-r" style="flex:0;padding:8px 12px" data-encerrar="${r.id}">Encerrar</button>`}
     </div>`).join('')}</div>
     <div class="aviso">Encerrar mantém o que já foi lançado e para de criar depois de ${C.rotuloMes(ym).toLowerCase()}. Para mudar o valor, encerre e crie de novo.</div>`
     : '<div class="vazio g">Nenhuma recorrência ativa. Ao criar uma conta ou entrada, marque "Repetir todo mês".</div>');
@@ -1926,13 +1937,13 @@ function telaConta() {
   const nCats = (p.categorias || []).length;
   const ocAbrir = localStorage.getItem('fin-ocultar-abrir') === '1';
   const seta = (txt) => `<span class="val-d">${txt}</span><span class="seta">›</span>`;
-  return `
+  return `${subTopo('Mais · Perfil', 'mais')}
   <div class="card g perfil">
     <div class="avatar">${avatarHTML()}</div>
     <div style="min-width:0">
       <div class="nome">${esc(usuario.displayName || 'Você')}</div>
       <div class="mail">${esc(usuario.email || '')}</div>
-      <div class="via">${modoLocal ? '🧪 Modo local de teste' : '<b style="color:#fff">G</b> Conectado com Google'}</div>
+      <div class="via">${modoLocal ? '🧪 Modo local de teste' : '<b style="color:var(--text)">G</b> Conectado com Google'}</div>
     </div>
   </div>
 
@@ -2043,12 +2054,12 @@ function configCategorias() {
   abrirModal('Categorias', `
     ${extras.length ? `<div class="list g">${extras.map((c, i) => `<div class="row">
       <div class="ic" style="--c:${c.c}">${esc(c.e)}</div><div class="info"><div class="t">${esc(c.nome)}</div></div>
-      <button class="btn danger" style="flex:0;padding:8px 12px;font-size:.8rem" data-del-cat="${i}">Remover</button></div>`).join('')}</div>`
+      <button class="btn danger t-r" style="flex:0;padding:8px 12px" data-del-cat="${i}">Remover</button></div>`).join('')}</div>`
       : '<div class="aviso" style="margin-top:4px">Você ainda não criou categorias. As padrão são: ' + C.listaCategorias().join(', ') + '.</div>'}
     <form id="f">
-      <div class="lbl-f" style="margin-top:22px;font-weight:600;color:var(--text)">Nova categoria</div>
+      <div class="lbl-f" style="margin-top:22px;color:var(--text)">Nova categoria</div>
       <div class="linha">
-        <div style="flex:0 0 76px"><label>Ícone</label><input name="e" maxlength="4" value="🏷️" style="text-align:center;font-size:1.3rem"></div>
+        <div style="flex:0 0 76px"><label>Ícone</label><input name="e" maxlength="4" value="🏷️" class="t-st" style="text-align:center"></div>
         <div><label>Nome</label><input name="nome" required maxlength="24" placeholder="Ex.: Pets, Filhos, Beleza"></div>
       </div>
       <label>Cor</label>
@@ -2192,7 +2203,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.4');
+    const X = await import('./planilha.js?v=5.5');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2296,7 +2307,7 @@ function miniGrafico(serie, alto = 46) {
   const z = alto - ((0 - min) / amp) * alto;
   return `<svg viewBox="0 0 ${W} ${alto}" preserveAspectRatio="none" class="mini" style="width:100%;height:${alto}px;margin-top:8px;display:block">
     <line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 3" stroke-width="1"/>
-    <polyline points="${pts}" fill="none" stroke="${Math.min(...vs) < 0 ? '#fb7185' : '#4ade80'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+    <polyline points="${pts}" fill="none" stroke="${Math.min(...vs) < 0 ? 'var(--red)' : 'var(--text)'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 // ----- Quantos meses eu aguento (v4.2) -----
@@ -2310,8 +2321,9 @@ let fgSalario = null; // rascunho do campo enquanto digita (salva ao sair do cam
 const fgMes = (m, longo) => (longo ? `${C.nomeMes(m).toLowerCase()} de ${m.slice(0, 4)}` : C.nomeMes(m, true).toLowerCase());
 const fgSal = () => (fgSalario ?? (Number(prefs().salarioEsperado) || 0));
 const fgCalc = (cen = {}) => F.folego(D, { comissoes: modCom(), salario: fgSal(), vaga: fgVaga, corte: fgCorte, extra: fgExtra, ...cen });
-// Cabeçalho das subtelas de Planejar: ← redondo + rótulo.
-const subTopo = (rot, volta = 'planejar') => `<div class="sub-topo"><button class="ico-volta" data-a="ir" data-id="${volta}" aria-label="Voltar">←</button><span class="cap">${rot}</span></div>`;
+// Cabeçalho de todas as subtelas: botão de voltar redondo (seta em SVG centrada) + rótulo. Único componente de voltar.
+const SETA_VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const subTopo = (rot, volta = 'planejar') => `<div class="sub-topo"><button class="ico-volta" data-a="ir" data-id="${volta}" aria-label="Voltar">${SETA_VOLTA}</button><span class="cap">${rot}</span></div>`;
 const fgCap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const fgDura = (r) => (r.acaba === -1 ? `mais de ${F.HORIZONTE} meses` : r.acaba === 0 ? 'falta já neste mês' : plural(r.acaba, 'mês', 'meses'));
 
@@ -2489,7 +2501,7 @@ function fgAtualizar() {
 function telaFluxo() {
   const p = P.projecao(D, 60, { comissoes: modCom() });
   const ent = p.ev.filter((e) => e.v > 0).reduce((t, e) => t + e.v, 0); const sai = p.ev.filter((e) => e.v < 0).reduce((t, e) => t - e.v, 0);
-  return `<button class="link" data-a="ir" data-id="planejar" style="margin:10px 4px">← Planejar</button>
+  return `${subTopo('Planejar · Fluxo')}
   <div class="card g">
     <div class="lbl">Fluxo de caixa · próximos 60 dias</div>
     <div class="stats" style="margin-top:8px">
@@ -2808,7 +2820,7 @@ function telaDividas() {
     ${fins.length ? fins.map((r) => { const i = P.infoFinanciamento(D, r); return `<button class="meta g" data-a="editar-financiamento" data-id="${r.id}">
       ${anel(i.pct, '#60a5fa', '🏠')}
       <div class="info"><div class="t">${esc(r.descricao)}</div>
-      <div class="v">${fmt(r.valor)} <span style="color:var(--faint);font-weight:500">por mês</span></div>
+      <div class="v">${fmt(r.valor)} <span class="t-r" style="color:var(--faint)">por mês</span></div>
       <div class="m">${i.pagas} de ${i.total} pagas · termina em ${C.rotuloMes(r.fim).toLowerCase()} · faltam ${fmt(i.saldo)}</div></div></button>`; }).join('')
       : '<div class="vazio g">Cadastre financiamentos (carro, casa, crediário) para acompanhar o saldo devedor e quando termina.</div>'}
   </div>`;
@@ -3091,7 +3103,7 @@ function blocoConvite() {
   const ate = pend ? new Date(pend.expira) : null;
   return `<div class="card g">
     <div class="lbl">🤝 Dividir contas</div>
-    <div class="val" style="font-size:1.2rem">Conecte com outra pessoa</div>
+    <div class="val t-st">Conecte com outra pessoa</div>
     <div class="aviso">Cada um usa a própria conta Google. O que um lança como dividido aparece para o outro, com o saldo de quem deve a quem. O resto das finanças de cada um continua separado.</div>
     ${pend ? `<div class="aviso">⏳ Convite aguardando: <b class="cod">${esc(pend.cod)}</b><br>Vale até ${C.pad(ate.getDate())}/${C.pad(ate.getMonth() + 1)} às ${C.pad(ate.getHours())}:${C.pad(ate.getMinutes())}. A outra pessoa abre o link no celular, entra com a conta Google e toca em Conectar.</div>
       <div class="acoes"><button class="btn" data-a="div-cancelar-convite">Cancelar</button><button class="btn primary" data-a="div-compartilhar">Enviar link</button></div>
@@ -3118,7 +3130,7 @@ function linhaDiv(x, c, ativa) {
 }
 
 function telaDividir() {
-  const voltar = `<button class="link" data-a="ir" data-id="${divVoltar}" style="margin:10px 4px">‹ Voltar</button>`;
+  const voltar = subTopo('Dividir · 1:1', divVoltar);
   const c = conexao();
   if (!c) return voltar + blocoConvite();
   localStorage.setItem(vistoKey(c.id), String(Date.now()));
@@ -3522,12 +3534,7 @@ function formGasto(x) {
 
 function carregarQR() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
-  return new Promise((ok, erro) => {
-    const s = document.createElement('script');
-    s.src = QR_LIB; s.integrity = QR_SRI; s.crossOrigin = 'anonymous';
-    s.onload = () => ok(window.qrcode); s.onerror = () => erro(new Error('QR indisponível'));
-    document.head.append(s);
-  });
+  return carregarScript(QR_LIB, QR_SRI, 12000, 'QR').then(() => window.qrcode);
 }
 
 // Pagar com Pix: copia e cola com o valor já preenchido e o QR (para pagar de outro aparelho).
@@ -3548,7 +3555,7 @@ function pagarPix(t) {
     <div class="grp-qr" id="grp-qr" aria-label="QR Code do Pix"></div>
     <div class="acoes"><button class="btn primary" data-a="grp-acertar-t">Já paguei</button></div>`);
   grpCodigo = cod;
-  carregarQR().then((qr) => { const q = qr(0, 'M'); q.addData(cod); q.make(); const el = $('#grp-qr'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }).catch(() => { const el = $('#grp-qr'); if (el) el.textContent = 'Sem internet para desenhar o QR; o código acima funciona.'; });
+  carregarQR().then((qr) => { const q = qr(0, 'M'); q.addData(cod); q.make(); const el = $('#grp-qr'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }).catch(() => { const el = $('#grp-qr'); if (el) el.textContent = 'QR indisponível agora; o código acima funciona.'; });
 }
 let grpPendente = null;
 let grpCodigo = '';
@@ -3973,4 +3980,12 @@ function ligarEventos() {
   }, { passive: true });
 }
 
+// Emojis da interface viram ícones de linha em qualquer coisa que entre na página (icons.js).
+vigiarEmojis();
+// Rede de segurança: gravação recusada, servidor fora do ar ou tempo esgotado em qualquer ação não trava o app.
+window.addEventListener('unhandledrejection', (ev) => {
+  console.warn('sem tratamento:', ev.reason);
+  ev.preventDefault();
+  if (typeof store !== 'undefined' && store) toast('Indisponível agora. Tente de novo daqui a pouco.');
+});
 iniciar();

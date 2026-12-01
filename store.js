@@ -1,6 +1,7 @@
 // Camada de dados: Firebase (Auth + Firestore) quando configurado,
 // ou modo local (localStorage) para testes (firebase-config.js vazio ou ?local na URL).
 import { firebaseConfig } from './firebase-config.js';
+import { comTempo } from './rede.js?v=5.5';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights'];
@@ -134,11 +135,12 @@ function gerarCodigo() {
 
 // ---------------- Firebase ----------------
 async function criarStoreFirebase() {
-  const [{ initializeApp }, auth, fs] = await Promise.all([
+  // SDK do CDN do Google com tempo limite: sem ele o login mostra "servidor indisponível" (app.js, iniciar).
+  const [{ initializeApp }, auth, fs] = await comTempo(Promise.all([
     import(FB + 'firebase-app.js'),
     import(FB + 'firebase-auth.js'),
     import(FB + 'firebase-firestore.js'),
-  ]);
+  ]), 20000, 'Firebase');
   const app = initializeApp(firebaseConfig);
   const a = auth.getAuth(app);
   let db;
@@ -151,7 +153,7 @@ async function criarStoreFirebase() {
   const col = (c) => fs.collection(db, 'usuarios', uid, c);
   const mapear = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-  return {
+  return comLimite({
     async init(cb) {
       try { await auth.getRedirectResult(a); } catch (e) { console.warn(e); }
       auth.onAuthStateChanged(a, (u) => { uid = u ? u.uid : null; cb(u); });
@@ -313,7 +315,19 @@ async function criarStoreFirebase() {
         await auth.deleteUser(u);
       }
     },
-  };
+  });
+}
+
+// Operações que esperam o servidor (convites, grupos, exportar, apagar) ganham tempo limite: offline,
+// o Firestore esperaria para sempre e o botão ficaria preso. Login e exclusão de conta abrem janela do Google: sem limite.
+const SEM_LIMITE = new Set(['init', 'entrar', 'excluirConta']);
+const LIMITE_LONGO = { apagarTudo: 120000, exportarTudo: 60000 };
+function comLimite(api) {
+  for (const [k, f] of Object.entries(api)) {
+    if (typeof f !== 'function' || f.constructor.name !== 'AsyncFunction' || SEM_LIMITE.has(k)) continue;
+    api[k] = (...args) => comTempo(f.apply(api, args), LIMITE_LONGO[k] || 15000, 'Servidor');
+  }
+  return api;
 }
 
 export async function criarStore() {

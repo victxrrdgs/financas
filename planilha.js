@@ -1,7 +1,8 @@
 // Exporta a planilha do Excel (.xlsx) formatada. Carregado só quando o usuário pede a planilha.
 // Os números vêm dos mesmos cálculos do app (calc.js e planos.js).
-import * as C from './calc.js?v=5.4';
-import * as P from './planos.js?v=5.4';
+import * as C from './calc.js?v=5.5';
+import * as P from './planos.js?v=5.5';
+import { carregarScript } from './rede.js?v=5.5';
 
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const EXCELJS_SRI = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
@@ -16,17 +17,11 @@ const FMT_RS = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
 const FMT_DATA = 'dd/mm/yyyy';
 const FMT_PCT = '0%';
 
-let carregando = null;
-function carregarExcelJS() {
-  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
-  carregando ||= new Promise((ok, erro) => {
-    const s = document.createElement('script');
-    s.src = EXCELJS; s.integrity = EXCELJS_SRI; s.crossOrigin = 'anonymous';
-    s.onload = () => ok(window.ExcelJS);
-    s.onerror = () => { carregando = null; s.remove(); erro(new Error('Sem conexão para gerar a planilha. Tente de novo com internet.')); };
-    document.head.append(s);
-  });
-  return carregando;
+// Biblioteca do CDN com tempo limite de 20 s (rede.js); falhou, a mensagem sobe para o toast.
+async function carregarExcelJS() {
+  if (window.ExcelJS) return window.ExcelJS;
+  try { await carregarScript(EXCELJS, EXCELJS_SRI, 20000, 'Planilha'); } catch (e) { throw new Error('Planilha indisponível agora (sem conexão com o CDN). Tente de novo com internet.'); }
+  return window.ExcelJS;
 }
 
 const dataBR = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
