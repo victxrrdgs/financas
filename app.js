@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.3';
-import * as C from './calc.js?v=5.3';
-import * as P from './planos.js?v=5.3';
-import * as L from './lock.js?v=5.3';
-import { interpretar, marcar } from './parser.js?v=5.3';
-import { icone } from './icons.js?v=5.3';
-import * as H from './hoje.js?v=5.3';
-import * as F from './folego.js?v=5.3';
-import * as V from './dividas.js?v=5.3';
-import * as U from './ui.js?v=5.3';
-import * as G from './grupos.js?v=5.3';
-import * as K from './caixa.js?v=5.3';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.4';
+import * as C from './calc.js?v=5.4';
+import * as P from './planos.js?v=5.4';
+import * as L from './lock.js?v=5.4';
+import { interpretar, marcar } from './parser.js?v=5.4';
+import { icone } from './icons.js?v=5.4';
+import * as H from './hoje.js?v=5.4';
+import * as F from './folego.js?v=5.4';
+import * as V from './dividas.js?v=5.4';
+import * as U from './ui.js?v=5.4';
+import * as G from './grupos.js?v=5.4';
+import * as K from './caixa.js?v=5.4';
 
 const VERSAO = '5.1';
 
@@ -1153,6 +1153,14 @@ function ligarParar() {
   if (b) b.addEventListener('click', () => { store.atualizar('recorrentes', b.dataset.parar, { fim: ym }); fecharModal(); toast('Não vai mais repetir após ' + C.rotuloMes(ym)); });
 }
 
+// "N pessoas · N grupos" (pessoas = 1:1 novos + a conexão antiga).
+function divResumo(cx, saldoDiv) {
+  const nP = grupos.filter(G.eh11).length + (cx ? 1 : 0); const nG = grupos.length - grupos.filter(G.eh11).length;
+  if (!nP && !nG) return 'Com uma pessoa ou em grupo, com acerto por Pix';
+  if (nP === 1 && cx && !nG) return `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}`;
+  return [nP && plural(nP, 'pessoa', 'pessoas'), nG && plural(nG, 'grupo', 'grupos')].filter(Boolean).join(' · ');
+}
+
 // ----- Mais (item 05): tudo que não é aba fica a no máximo 2 toques -----
 function telaMais() {
   const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -1160,7 +1168,7 @@ function telaMais() {
   const cx = conexao(); const saldoDiv = cx ? C.saldoDivisao(divItens, usuario.uid) : 0;
   const itens = [
     ['Relatórios', 'Gastos por categoria e comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
-    ['Dividir contas', grupos.length ? `${plural(grupos.length, 'grupo', 'grupos')}${cx ? ' e uma conexão' : ''}` : cx ? `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}` : 'Grupos com várias pessoas e acerto por Pix', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-grupos"'],
+    ['Dividir contas', divResumo(cx, saldoDiv), ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-grupos"'],
     ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
     ['Caixa de entrada', D.capturas.length ? `${plural(D.capturas.length, 'gasto capturado', 'gastos capturados')} para revisar` : 'Gastos lidos das notificações do banco', ic('<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>'), 'data-a="ir" data-id="caixa"'],
     ['Regras de categoria', D.regras.length ? `${plural(D.regras.length, 'regra aprendida', 'regras aprendidas')}` : 'O que o bot aprende quando você muda a categoria', ic('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>'), 'data-a="ir" data-id="regras"'],
@@ -2184,7 +2192,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.3');
+    const X = await import('./planilha.js?v=5.4');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3369,23 +3377,39 @@ function publicarGrupo(gid) {
 
 const saldoTxt = (v) => (v > 0.005 ? `te devem ${fmt(v)}` : v < -0.005 ? `você deve ${fmt(-v)}` : 'tudo acertado');
 
+// Dividir contas: aba 1:1 (uma pessoa: conexão antiga + grupos de 2 com tipo '1:1') e aba Grupos (casa, viagem, rolê).
+let divAba = null; // null = escolhe sozinho (Grupos se só houver grupos)
 function telaGrupos() {
   const c = conexao();
-  const virou = c && grupos.some((g) => g.origem === c.id);
-  const cards = grupos.map((g) => {
+  const uns = grupos.filter(G.eh11); const gs = grupos.filter((g) => !G.eh11(g));
+  const aba = divAba || (gs.length && !uns.length && !c ? 'grupos' : '11');
+  const cards = gs.map((g) => {
     const i = grpInfo(g);
     return `<button class="card g grp-card" data-a="ir-grupo" data-id="${g.id}">
       <span class="pl-h"><span>${plural(g.membros.length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span><span>→</span></span>
       <span class="grp-nome">${esc(g.nome)}</span>
       <span class="grp-saldo ${i.meu < -0.005 ? 'neg' : ''}">${saldoTxt(i.meu)}</span></button>`;
   }).join('');
+  const sal11 = (v) => (v > 0.005 ? `te deve ${fmt(v)}` : v < -0.005 ? `você deve ${fmt(-v)}` : 'tudo acertado');
+  const pessoas = [
+    ...(c ? [(() => { const v = C.saldoDivisao(divItens, usuario.uid); return `<button class="card g grp-card" data-a="ir-dividir">
+      <span class="pl-h"><span>Conexão · itens e acertos</span><span>→</span></span>
+      <span class="grp-nome">${esc(nomeOutro(c))}</span><span class="grp-saldo ${v < -0.005 ? 'neg' : ''}">${sal11(v)}</span></button>`; })()] : []),
+    ...uns.map((g) => {
+      const i = grpInfo(g); const so = g.membros.length < 2;
+      return `<button class="card g grp-card" data-a="ir-grupo" data-id="${g.id}">
+      <span class="pl-h"><span>${so ? 'Aguardando entrar' : plural(i.gastos.length, 'gasto', 'gastos')}</span><span>→</span></span>
+      <span class="grp-nome">${esc(G.tituloGrupo(g, usuario.uid))}</span><span class="grp-saldo ${i.meu < -0.005 ? 'neg' : ''}">${so && !i.gastos.length ? 'Convide pelo link' : sal11(i.meu)}</span></button>`;
+    }),
+  ].join('');
+  const n11 = (c ? 1 : 0) + uns.length;
   return `${subTopo('Mais · Dividir contas', 'mais')}
-  <div class="pl-topo"><span class="cap">Grupos</span><h1>Dividir com quem você divide</h1></div>
-  ${cards || '<p class="vazio-txt grp-vazio">Crie um grupo para a casa, a viagem ou o rolê. Cada um entra com a própria conta Google, e quem não tem conta pode acompanhar por um link só de leitura.</p>'}
-  <div class="grp-acoes"><button class="btn primary" data-a="grp-novo">Novo grupo</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>
-  ${c ? `<div class="sec"><div class="sec-h"><h3>Conexão 1:1</h3></div>
-    <div class="list g">${linhaConta('ir-dividir', '🤝', '#a1a1aa', `Com ${esc(nomeOutro(c))}`)}${conexaoAtiva() && !virou ? linhaConta('grp-de-conexao', '➕', '#a1a1aa', `Transformar em grupo com ${esc(nomeOutro(c))}`) : ''}</div>
-    <p class="vazio-txt" style="margin-top:8px">Os itens da conexão continuam lá; o grupo começa do zero.</p></div>` : ''}`;
+  <div class="pl-topo"><span class="cap">Dividir contas</span><h1>${aba === '11' ? 'Com uma pessoa' : 'Em grupo'}</h1></div>
+  ${U.chips([['11', `1:1${n11 ? ` · ${n11}` : ''}`], ['grupos', `Grupos${gs.length ? ` · ${gs.length}` : ''}`]], aba, 'div-aba', 'Tipo de divisão')}
+  ${aba === '11' ? `${pessoas || '<p class="vazio-txt grp-vazio">Divida as contas com uma pessoa (namorada, amigo, quem mora com você): meio a meio ou por valor, e cada um vê quanto deve.</p>'}
+    <div class="grp-acoes"><button class="btn primary" data-a="grp-11-novo">Nova pessoa</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`
+  : `${cards || '<p class="vazio-txt grp-vazio">Crie um grupo para a casa, a viagem ou o rolê. Cada um entra com a própria conta Google, e quem não tem conta pode acompanhar por um link só de leitura.</p>'}
+    <div class="grp-acoes"><button class="btn primary" data-a="grp-novo">Novo grupo</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`}`;
 }
 
 function telaGrupo() {
@@ -3406,17 +3430,18 @@ function telaGrupo() {
       <div class="v">${minha ? fmt(minha) : '—'}</div></div>`;
   };
   const acertos = [...i.acertos].sort((a, b) => (b.em || 0) - (a.em || 0));
-  return `${subTopo(`Dividir · ${esc(g.nome)}`, 'grupos')}
+  const um = G.eh11(g); const titulo = G.tituloGrupo(g, eu);
+  return `${subTopo(`Dividir · ${esc(titulo)}`, 'grupos')}
   <div class="hero2">
     <span class="h2-lbl">${rot}</span>
     <span class="h2-linha"><span class="hero-val ${i.meu < -0.005 ? 'neg' : ''}" data-count="${Math.abs(i.meu)}">${fmt(Math.abs(i.meu))}</span></span>
-    <span class="h2-sub">${esc(g.nome)} · ${plural(g.membros.length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span>
-    <div class="grp-acoes"><button class="btn primary" data-a="grp-gasto">Gasto</button><button class="btn" data-a="grp-convidar">Convidar</button><button class="btn" data-a="grp-whats" aria-label="Mandar resumo no WhatsApp">Resumo</button></div>
+    <span class="h2-sub">${um ? `Você e ${esc(titulo)}${g.membros.length < 2 ? ' (ainda não entrou)' : ''}` : `${esc(g.nome)} · ${plural(g.membros.length, 'pessoa', 'pessoas')}`} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span>
+    <div class="grp-acoes"><button class="btn primary" data-a="grp-gasto">Gasto</button>${um && g.membros.length >= 2 ? '' : '<button class="btn" data-a="grp-convidar">Convidar</button>'}<button class="btn" data-a="grp-whats" aria-label="Mandar resumo no WhatsApp">Resumo</button></div>
   </div>
   <div class="sec"><div class="sec-h"><h3>Quem deve para quem</h3></div>
-    ${U.chips([['1', 'Simplificado'], ['0', 'Por pessoa']], grpSimples ? '1' : '0', 'grp-simples', 'Como mostrar')}
+    ${um ? '' : U.chips([['1', 'Simplificado'], ['0', 'Por pessoa']], grpSimples ? '1' : '0', 'grp-simples', 'Como mostrar')}
     <div class="grp-transf">${transf || '<p class="vazio-txt">Ninguém deve nada. ✓</p>'}</div>
-    ${grpSimples && i.transf.length ? `<p class="vazio-txt grp-nota">${plural(i.transf.length, 'Pix resolve', 'Pix resolvem')} tudo (o mínimo possível).</p>` : ''}
+    ${grpSimples && !um && i.transf.length ? `<p class="vazio-txt grp-nota">${plural(i.transf.length, 'Pix resolve', 'Pix resolvem')} tudo (o mínimo possível).</p>` : ''}
   </div>
   <div class="sec"><div class="sec-h"><h3>Saldo de cada um</h3></div><div class="card g grp-pessoas">${pessoas}</div></div>
   <div class="sec"><div class="sec-h"><h3>Gastos</h3>${gastos.length ? `<span class="cont">${gastos.length}</span>` : ''}</div>
@@ -3424,10 +3449,10 @@ function telaGrupo() {
   ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
   <div class="sec"><div class="sec-h"><h3>Ajustes</h3></div><div class="list g">
     ${linhaConta('grp-pixmeu', '🔑', '#a1a1aa', 'Minha chave Pix', `<span class="val-d">${g.pix && g.pix[eu] ? esc(g.pix[eu]) : 'cadastrar'}</span>`)}
-    ${linhaConta('grp-renomear', '✏️', '#a1a1aa', 'Nome do grupo', `<span class="val-d">${esc(g.nome)}</span>`)}
+    ${um && g.membros.length >= 2 ? '' : linhaConta('grp-renomear', '✏️', '#a1a1aa', um ? 'Nome da pessoa' : 'Nome do grupo', `<span class="val-d">${esc(g.nome)}</span>`)}
     ${linhaConta('grp-link', '🔗', '#a1a1aa', 'Link para quem não tem conta', `<span class="val-d">${g.publico ? 'ligado' : 'desligado'}</span>`)}
-    ${modoLocal ? linhaConta('grp-sim', '🧪', '#a1a1aa', 'Simular: Ana e Bia entraram') : ''}
-    ${linhaConta('grp-sair', '🚪', '#fb7185', g.membros.length > 1 ? 'Sair do grupo' : 'Apagar o grupo', '', 'perigo')}
+    ${modoLocal ? linhaConta('grp-sim', '🧪', '#a1a1aa', um ? 'Simular: Ana entrou' : 'Simular: Ana e Bia entraram') : ''}
+    ${linhaConta('grp-sair', '🚪', '#fb7185', g.membros.length > 1 ? (um ? 'Sair desta divisão' : 'Sair do grupo') : (um ? 'Apagar esta divisão' : 'Apagar o grupo'), '', 'perigo')}
   </div></div>`;
 }
 
@@ -3439,16 +3464,18 @@ function formGasto(x) {
   const pags = Object.keys(x.pagadores || {});
   const varios = pags.length > 1;
   const quem = (u) => esc(nomeEm(g, u));
-  abrirModal(novo ? `Gasto · ${g.nome}` : 'Editar gasto', `<form id="f">
+  const um = G.eh11(g); // 1:1: um pagador, meio a meio ou por valor
+  const modos = um ? [['igual', 'Meio a meio'], ['valor', 'Valor']] : [['igual', 'Igual'], ['valor', 'Valor'], ['pct', '%'], ['cotas', 'Cotas']];
+  abrirModal(novo ? `Gasto · ${G.tituloGrupo(g, eu)}` : 'Editar gasto', `<form id="f">
     ${campoValor(x.valor, 'Valor total')}
     <label>Descrição</label><input name="descricao" required maxlength="80" autocomplete="off" placeholder="Ex.: Mercado, Aluguel, Pizza" value="${esc(x.descricao)}">
     <div class="linha"><div><label>Data</label><input name="data" type="date" required value="${x.data}"></div>
       <div><label>Categoria</label><select name="categoria">${optsCategorias(x.categoria)}</select></div></div>
     <label>Quem pagou</label>
-    <select name="pagou">${g.membros.map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option></select>
+    <select name="pagou">${g.membros.map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}${um ? '' : `<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option>`}</select>
     <div id="g-pags" ${varios ? '' : 'hidden'}>${g.membros.map((u) => `<div class="grp-linha"><span>${quem(u)}</span><input data-pag="${u}" inputmode="decimal" placeholder="0,00" value="${x.pagadores[u] ? String(x.pagadores[u]).replace('.', ',') : ''}"></div>`).join('')}</div>
     <label>Dividir</label>
-    <div class="chips" id="g-modo">${[['igual', 'Igual'], ['valor', 'Valor'], ['pct', '%'], ['cotas', 'Cotas']].map(([k, t]) => `<button type="button" class="chip" data-modo="${k}" aria-pressed="${x.modo === k}">${t}</button>`).join('')}</div>
+    <div class="chips" id="g-modo">${modos.map(([k, t]) => `<button type="button" class="chip" data-modo="${k}" aria-pressed="${x.modo === k}">${t}</button>`).join('')}</div>
     <div class="grp-parts">${g.membros.map((u) => `<label class="grp-linha"><input type="checkbox" data-part="${u}" ${(x.partes || {})[u] !== undefined ? 'checked' : ''}><span>${quem(u)}</span><input data-peso="${u}" inputmode="decimal" value="${(x.pesos || {})[u] ?? ''}" placeholder="0"></label>`).join('')}</div>
     <div class="aviso" id="g-prev"></div>
     ${botoes(!novo)}
@@ -3542,9 +3569,12 @@ function registrarAcerto(t) {
 async function convidarGrupo() {
   const g = grupo(); if (!g) return;
   try {
-    const cod = await store.conviteGrupo(g.id, g.nome, meuNome());
+    const um = G.eh11(g);
+    const cod = await store.conviteGrupo(g.id, g.nome, meuNome(), um ? '1:1' : undefined);
     const url = `${location.origin}${location.pathname}?grupo=${cod}${modoLocal && new URLSearchParams(location.search).has('local') ? '&local' : ''}`;
-    compartilhar(`Grupo ${g.nome}`, `${meuNome()} te chamou para o grupo "${g.nome}" no Minhas Finanças, para dividir as contas. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`);
+    compartilhar(um ? 'Dividir contas' : `Grupo ${g.nome}`, um
+      ? `${meuNome()} te chamou para dividir as contas, só vocês dois, no Minhas Finanças. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`
+      : `${meuNome()} te chamou para o grupo "${g.nome}" no Minhas Finanças, para dividir as contas. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`);
   } catch (e) { toast('Não deu para gerar o convite: ' + (e.message || e)); }
 }
 
@@ -3554,12 +3584,13 @@ async function abrirConviteGrupo(cod) {
   if (!conv) return false;
   if (!(conv.expira > Date.now())) { toast('Esse convite venceu. Peça um novo.'); return true; }
   if (grupos.some((g) => g.id === conv.gid)) { grpAtual = conv.gid; trocarTela('grupo'); return true; }
-  abrirModal('Entrar no grupo', `<div class="aviso" style="margin-top:4px"><b>${esc(conv.nome)}</b> te chamou para o grupo <b>${esc(conv.grupo)}</b>.<br>Os membros veem os gastos do grupo e o saldo de cada um. O resto das suas finanças continua só seu.</div>
+  const um = conv.tipo === '1:1';
+  abrirModal(um ? 'Dividir contas' : 'Entrar no grupo', `<div class="aviso" style="margin-top:4px">${um ? `<b>${esc(conv.nome)}</b> te chamou para dividir as contas, só vocês dois.<br>Os dois veem os gastos divididos e quanto cada um deve.` : `<b>${esc(conv.nome)}</b> te chamou para o grupo <b>${esc(conv.grupo)}</b>.<br>Os membros veem os gastos do grupo e o saldo de cada um.`} O resto das suas finanças continua só seu.</div>
     <div class="acoes"><button class="btn" data-a="fechar-modal">Agora não</button><button class="btn primary" id="grp-entrar">Entrar</button></div>`);
   $('#grp-entrar').addEventListener('click', async (ev) => {
-    ev.currentTarget.disabled = true;
-    try { await store.entrarGrupo(cod, conv, meuNome()); fecharModal(); toast(`Você entrou em ${conv.grupo}`); grpAtual = conv.gid; trocarTela('grupo'); }
-    catch (e) { ev.currentTarget.disabled = false; toast('Não deu para entrar: ' + (e.code || e.message || e)); }
+    const b = ev.currentTarget; b.disabled = true;
+    try { await store.entrarGrupo(cod, conv, meuNome()); fecharModal(); toast(um ? `Pronto: você e ${conv.nome} dividem as contas` : `Você entrou em ${conv.grupo}`); grpAtual = conv.gid; divAba = um ? '11' : 'grupos'; trocarTela('grupo'); }
+    catch (e) { b.disabled = false; toast(um && (e.code === 'permission-denied' || /duas pessoas/.test(e.message || '')) ? 'Essa divisão já tem duas pessoas.' : 'Não deu para entrar: ' + (e.code || e.message || e)); }
   });
   return true;
 }
@@ -3623,7 +3654,12 @@ const ACOES = {
     toast('Regra criada. Escolha a categoria na lista.');
   }, 'Ex.: ifood, padaria pao quente. Vale quando a descrição do gasto for exatamente essa.'),
   'ir-grupos': () => trocarTela('grupos'),
-  'ir-grupo': (id) => { grpAtual = id; trocarTela('grupo'); },
+  'ir-grupo': (id) => { grpAtual = id; divAba = G.eh11(grupo(id)) ? '11' : 'grupos'; trocarTela('grupo'); },
+  'div-aba': (id) => { divAba = id; render(); },
+  'grp-11-novo': () => campoTexto('Nova pessoa', 'Com quem você divide?', '', async (n) => {
+    if (!n) return;
+    try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome(), null, '1:1'); divAba = '11'; trocarTela('grupo'); setTimeout(convidarGrupo, 300); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
+  }, 'Ex.: Rafa, Pedro. Depois mande o convite: a pessoa entra com a conta Google dela e o nome dela aparece aqui.'),
   'grp-novo': () => campoTexto('Novo grupo', 'Nome do grupo', '', async (n) => {
     if (!n) return;
     try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome()); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }

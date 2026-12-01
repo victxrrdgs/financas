@@ -94,7 +94,7 @@ service cloud.firestore {
     match /convitesGrupo/{cod} {
       allow get: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['gid', 'grupo', 'nome', 'uid', 'expira'])
+        && request.resource.data.keys().hasOnly(['gid', 'grupo', 'nome', 'uid', 'expira', 'tipo'])
         && request.resource.data.uid == request.auth.uid
         && request.auth.uid in get(/databases/$(database)/documents/grupos/$(request.resource.data.gid)).data.membros
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
@@ -112,7 +112,8 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid in resource.data.membros;
       // Criar: sozinho, ou a partir de uma conexão 1:1 (grupo de 2 com as duas pessoas da conexão).
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem'])
+        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem', 'tipo'])
+        && (!('tipo' in request.resource.data) || (request.resource.data.tipo == '1:1' && request.resource.data.membros.size() == 1))
         && request.resource.data.criadoPor == request.auth.uid
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
         && request.resource.data.membros[0] == request.auth.uid
@@ -130,11 +131,11 @@ service cloud.firestore {
         || (request.auth.uid in resource.data.membros
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros'])
           && request.resource.data.membros == resource.data.membros.removeAll([request.auth.uid]))
-        // Entrar: com um convite válido deste grupo, colocando só a si mesmo (até 20 pessoas).
+        // Entrar: com um convite válido deste grupo, colocando só a si mesmo (até 20 pessoas; 1:1 trava em 2).
         || (!(request.auth.uid in resource.data.membros)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros', 'nomes', 'entrouCom'])
           && request.resource.data.membros == resource.data.membros.concat([request.auth.uid])
-          && resource.data.membros.size() < 20
+          && resource.data.membros.size() < (resource.data.get('tipo', '') == '1:1' ? 2 : 20)
           && soMeu('nomes')
           && convG().gid == gid
           && convG().expira > request.time.toMillis()));

@@ -104,3 +104,11 @@ export function textoResumo(nomeGrupo, transf, nomes, fmt) {
   if (!transf.length) return `${nomeGrupo}: tudo acertado! ✅`;
   return `${nomeGrupo}: quem deve para quem\n${transf.map((t) => `• ${n(t.de)} → ${n(t.para)}: ${fmt(t.valor)}`).join('\n')}`;
 }
+
+// 1:1 = grupo de 2 com tipo '1:1'. O título é o nome da outra pessoa (antes de ela entrar, o nome dado ao criar).
+export const eh11 = (g) => !!g && g.tipo === '1:1';
+export function tituloGrupo(g, eu) {
+  if (!eh11(g)) return g.nome || 'Grupo';
+  const outro = (g.membros || []).find((u) => u !== eu);
+  return (outro && g.nomes && g.nomes[outro]) || g.nome || 'Nova pessoa';
+}

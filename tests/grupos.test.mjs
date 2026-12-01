@@ -43,3 +43,12 @@ test('pix: CRC16 do exemplo do manual do BC e copia e cola completo', () => {
   assert.ok(p.includes('6009SAO PAULO'));
   assert.equal(p.slice(-4), G.crc16(p.slice(0, -4)));
 });
+
+test('grupos: 1:1 usa o nome da outra pessoa como título', () => {
+  const g = { tipo: '1:1', nome: 'Rafa', membros: ['eu'], nomes: { eu: 'Eu' } };
+  assert.equal(G.eh11(g), true);
+  assert.equal(G.tituloGrupo(g, 'eu'), 'Rafa');
+  assert.equal(G.tituloGrupo({ ...g, membros: ['eu', 'r'], nomes: { eu: 'Eu', r: 'Rafaella' } }, 'eu'), 'Rafaella');
+  assert.equal(G.tituloGrupo({ nome: 'Casa', membros: ['eu'] }, 'eu'), 'Casa');
+  assert.equal(G.eh11({ nome: 'Casa' }), false);
+});
