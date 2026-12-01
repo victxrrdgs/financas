@@ -55,3 +55,41 @@ test('leitura em uma linha igual à do bot', () => {
   assert.equal(interpretar('1.200 salário itaú', carts).valor, 1200);
   assert.ok(interpretar('salgado nubank', carts).erro);
 });
+
+// ----- Hoje visual (v4.1) -----
+import * as H from '../hoje.js';
+
+test('hoje: cascata bate com o "pode gastar" do planejamento e a reserva reduz o valor', () => {
+  const D = { contas: [], entradas: [], compras: [], carteiras: [{ id: 'c1', nome: 'Conta', tipo: 'banco', saldoInicial: 1000 }],
+    faturas: [], transferencias: [], recorrentes: [], comissoes: [], config: [] };
+  const p = P.projecao(D, 60, {});
+  const c0 = H.cascata(D, p, 0);
+  assert.equal(c0.porDia, p.podeGastar);
+  assert.equal(c0.saldo, p.saldo0);
+  const c1 = H.cascata(D, p, 100);
+  assert.equal(C.r2(c0.sobra - c1.sobra), 100);
+  assert.ok(c1.porDia <= c0.porDia);
+});
+
+test('hoje: gráfico de 30 dias tem 31 pontos e aponta o pior dia', () => {
+  const D = { contas: [], entradas: [], compras: [], carteiras: [{ id: 'c1', nome: 'Conta', tipo: 'banco', saldoInicial: 50 }],
+    faturas: [], transferencias: [], recorrentes: [], comissoes: [], config: [] };
+  const g = H.grafico30(P.projecao(D, 60, {}));
+  assert.equal(g.serie.length, 31);
+  assert.equal(g.falta, 0);
+});
+
+test('hoje: categorias comparam o mês com a média dos 3 anteriores', () => {
+  const D = { contas: [
+    { id: 'a', descricao: 'Mercado', valor: 300, data: '2026-10-10', categoria: 'Alimentação', pago: true },
+    { id: 'b', descricao: 'Mercado', valor: 100, data: '2026-09-10', categoria: 'Alimentação', pago: true },
+    { id: 'c', descricao: 'Mercado', valor: 500, data: '2026-11-10', categoria: 'Alimentação', pago: true },
+  ], entradas: [], compras: [], carteiras: [], faturas: [], transferencias: [], recorrentes: [], comissoes: [], divGastos: [] };
+  const cats = H.categoriasVsMedia(D, '2026-11');
+  const a = cats.find((x) => x.cat === 'Alimentação');
+  assert.equal(a.valor, 500);
+  assert.equal(a.media, 200);
+  const l = H.lancamentosDaCategoria(D, '2026-11', 'Alimentação');
+  assert.equal(l.length, 1);
+  assert.equal(l[0].valor, 500);
+});
