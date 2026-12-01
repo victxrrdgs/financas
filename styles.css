@@ -861,3 +861,41 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .fg-linha b { font-weight: 400; }
 .saude-mini { border-radius: var(--r); }
 @media (prefers-reduced-motion: reduce) { .mes-in, .hj-casc.abrindo > * { animation: none !important; } }
+
+/* ----- Animada R3: Lançar ----- */
+.lz > .chips { margin: 4px -20px 0; padding: 0 20px; }
+.lz-rot { display: block; margin: 18px 0 0; }
+.lz-campo { margin-top: 6px; }
+.lz-campo input, .lz-espelho { font: 300 30px/1.3 Geist, sans-serif; letter-spacing: -.04em; padding: 6px 0 12px; }
+.lz-campo input { border-bottom: 1px solid #3a3a3a; }
+.lz-campo input::placeholder { color: #555; }
+.tk-valor { background: rgba(198, 244, 50, .14); color: var(--text); }
+.tk-cart { background: rgba(255, 255, 255, .1); color: var(--text); }
+.lz-sug { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.lz-s { min-height: 44px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line-hi); color: var(--text-2); font-size: 13px; }
+.lz-grid label { background: transparent; border: 1px solid #262626; border-radius: var(--r); padding: 12px; min-height: 64px; transition: background .3s, border-color .3s; }
+.lz-grid label.cheio { background: var(--surface); border-color: transparent; }
+.lz-grid span { font-size: 10px; }
+.lz-grid input, .lz-grid select { font-size: 18px; color: #444; }
+.lz-grid label.cheio input, .lz-grid label.cheio select { color: var(--text); }
+.lz-grid input::placeholder { color: #444; }
+.lz-impacto { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.lz-impacto:empty { display: none; }
+.lz-impacto span:first-child { color: var(--muted); }
+.lz-impacto i { font-style: normal; color: #555; }
+.lz-impacto b { font-weight: 500; transition: color .3s; }
+.lz-ok { margin-top: 16px; min-height: 52px; }
+.lz-links { display: flex; justify-content: center; gap: 24px; margin-top: 8px; }
+.lz-links .link { min-height: 44px; color: var(--muted); font-size: 13px; }
+.lz-feito { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 30px 0 10px; text-align: center; }
+.lz-ok-ic { position: relative; width: 88px; height: 88px; display: grid; place-items: center; }
+.lz-anel { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--lime); animation: anel .9s ease-out both; }
+.lz-circ { width: 88px; height: 88px; border-radius: 50%; background: var(--lime); color: #000; display: grid; place-items: center; animation: pop .45s ease both; }
+.lz-circ svg { width: 40px; height: 40px; stroke-width: 2.4; }
+.lz-circ path { stroke-dasharray: 1; animation: desenha .5s .25s ease both; }
+@keyframes anel { from { transform: scale(.6); opacity: .8; } to { transform: scale(1.6); opacity: 0; } }
+.lz-res { font-size: 30px; font-weight: 300; letter-spacing: -.05em; animation: rise .5s .2s ease both; }
+.lz-res2 { font-size: 15px; color: var(--text-2); animation: rise .5s .3s ease both; }
+.lz-fbtns { display: flex; gap: 8px; margin-top: 10px; animation: rise .5s .4s ease both; }
+.lz-fbtns .btn { padding: 0 18px; }
+@media (prefers-reduced-motion: reduce) { .lz-anel { display: none; } .lz-circ, .lz-circ path, .lz-res, .lz-res2, .lz-fbtns { animation: none !important; } .lz-grid label { transition: none; } }

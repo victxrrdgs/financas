@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.2';
-import * as C from './calc.js?v=5.0.2';
-import * as P from './planos.js?v=5.0.2';
-import * as L from './lock.js?v=5.0.2';
-import { interpretar, marcar } from './parser.js?v=5.0.2';
-import { icone } from './icons.js?v=5.0.2';
-import * as H from './hoje.js?v=5.0.2';
-import * as F from './folego.js?v=5.0.2';
-import * as V from './dividas.js?v=5.0.2';
-import * as U from './ui.js?v=5.0.2';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.3';
+import * as C from './calc.js?v=5.0.3';
+import * as P from './planos.js?v=5.0.3';
+import * as L from './lock.js?v=5.0.3';
+import { interpretar, marcar } from './parser.js?v=5.0.3';
+import { icone } from './icons.js?v=5.0.3';
+import * as H from './hoje.js?v=5.0.3';
+import * as F from './folego.js?v=5.0.3';
+import * as V from './dividas.js?v=5.0.3';
+import * as U from './ui.js?v=5.0.3';
 
-const VERSAO = '5.0.2';
+const VERSAO = '5.0.3';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1113,22 +1113,40 @@ function telaMais() {
 
 // ----- Lançar em uma linha (item 02) -----
 const ABAS_LANCAR = [['gasto', 'Gasto'], ['entrada', 'Entrada'], ['apagar', 'Conta a pagar'], ['transf', 'Transferir']];
+// Sugestões tocáveis: os 3 textos mais frequentes dos últimos lançamentos (valor mais recente + descrição + onde).
+function sugestoesLancar(aba) {
+  const col = aba === 'entrada' ? D.entradas : aba === 'apagar' ? D.contas.filter((c) => !c.pago) : [...D.compras, ...D.contas.filter((c) => c.pago)];
+  const cont = new Map();
+  [...col].filter((x) => x.descricao && !x.recorrenteId).sort((x, y) => (y.data || '').localeCompare(x.data || '')).slice(0, 80).forEach((x) => {
+    const k = x.descricao.trim().toLowerCase(); if (k.length > 24) return;
+    const c = cont.get(k) || { n: 0, x }; c.n++; cont.set(k, c);
+  });
+  return [...cont.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([k, { x }]) => {
+    const onde = carteira(x.carteiraId);
+    return `${String(C.r2(x.valor)).replace('.', ',')} ${k}${onde ? ' ' + onde.nome.split(' ')[0].toLowerCase() : ''}`;
+  });
+}
+
+const BTN_LANCAR = { gasto: 'Lançar gasto', entrada: 'Lançar entrada', apagar: 'Lançar conta' };
 function abrirLancar(aba = 'gasto') {
   if (aba === 'transf') { formTransf(); return; }
   const cats = optsCategorias('Outros');
-  abrirModal('Lançar', `<div class="lz">
-    <div class="seg" role="tablist">${ABAS_LANCAR.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="lancar-aba" data-id="${k}">${t}</button>`).join('')}</div>
+  const sug = sugestoesLancar(aba);
+  abrirModal('Lançar', `<div class="lz" id="lz">
+    <div class="chips" role="tablist">${ABAS_LANCAR.map(([k, t]) => `<button type="button" class="chip" role="tab" aria-selected="${k === aba}" aria-pressed="${k === aba}" data-a="lancar-aba" data-id="${k}">${t}</button>`).join('')}</div>
+    <label class="cap lz-rot" for="lz-txt">Escreva do seu jeito</label>
     <div class="lz-campo"><div class="lz-espelho" aria-hidden="true"></div>
-      <input id="lz-txt" autocomplete="off" spellcheck="false" aria-label="Escreva o lançamento" placeholder="${aba === 'entrada' ? '1.200 salário itaú' : aba === 'apagar' ? '119,90 internet 10/12' : '50 salgado nubank'}"></div>
+      <input id="lz-txt" autocomplete="off" spellcheck="false" placeholder="${aba === 'entrada' ? '1.200 salário itaú' : aba === 'apagar' ? '119,90 internet 10/12' : '45,90 mercado ontem'}"></div>
+    ${sug.length ? `<div class="lz-sug">${sug.map((t) => `<button type="button" class="lz-s" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="lz-grid">
-      <label><span>Valor</span><input id="lz-valor" inputmode="decimal" placeholder="R$ 0,00"></label>
-      <label><span>Onde</span><select id="lz-cart"><option value="">Escolha</option>${D.carteiras.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><small id="lz-fat"></small></label>
+      <label><span>Valor</span><input id="lz-valor" inputmode="decimal" placeholder="—"></label>
+      <label><span>Onde</span><select id="lz-cart"><option value="">—</option>${D.carteiras.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><small id="lz-fat"></small></label>
       <label><span id="lz-cat-lbl">Categoria</span><select id="lz-cat">${cats}</select></label>
       <label><span>Data</span><input id="lz-data" type="date" value="${C.hojeISO()}"></label>
     </div>
     <p class="lz-impacto" id="lz-imp"></p>
-    <div class="lz-btns"><button type="button" class="btn" data-a="novo-boleto">Ler boleto</button><button type="button" class="btn lz-ok" id="lz-ok" disabled>Lançar</button></div>
-    <button type="button" class="link lz-full" data-a="form-completo">Formulário completo</button>
+    <button type="button" class="btn primary big lz-ok" id="lz-ok" disabled>${BTN_LANCAR[aba]}</button>
+    <div class="lz-links"><button type="button" class="link" data-a="novo-boleto">Ler boleto</button><button type="button" class="link" data-a="form-completo">Formulário completo</button></div>
   </div>`);
   ligarLancar(aba);
 }
@@ -1162,8 +1180,15 @@ function ligarLancar(aba) {
     $('#lz-fat').textContent = fat ? `fatura ${C.nomeMes(fat.ym, true).toLowerCase()}` : '';
     ok.disabled = !(l.valor > 0) || (aba !== 'entrada' && !l.cart);
     $('#lz-imp').innerHTML = l.valor > 0 ? impactoLancamento(l) : '';
+    const cheio = { valor: l.valor > 0, cart: !!l.cart, cat: aba !== 'entrada' && (!!x || mexido.cat), data: !!l.data };
+    Object.entries(campos).forEach(([k, el]) => {
+      const lb = el.closest('label'); const era = lb.classList.contains('cheio');
+      lb.classList.toggle('cheio', !!cheio[k]);
+      if (cheio[k] && !era) { el.classList.remove('pop-agora'); void el.offsetWidth; el.classList.add('pop-agora'); }
+    });
   }
   txt.addEventListener('input', () => atualizar(true));
+  $$('#lz [data-sug]').forEach((b) => b.addEventListener('click', () => { txt.value = b.dataset.sug; atualizar(true); txt.focus(); }));
   txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) ok.click(); });
   ok.addEventListener('click', () => salvarLancamento(lido()));
   setTimeout(() => txt.focus(), 50);
@@ -1178,21 +1203,34 @@ const docLancamento = (l) => {
 };
 
 // "Depois disso, hoje cai de X para Y/dia", simulando o lançamento na projeção.
-function impactoLancamento(l) {
+// "Pode gastar hoje R$ X → R$ Y", simulando o lançamento na projeção (Y em âmbar quando cai).
+function podeAntesDepois(l) {
   const op = { comissoes: modCom() };
   const antes = P.projecao(D, 60, op).podeGastar;
   const [col, doc] = docLancamento(l);
   const depois = P.projecao({ ...D, [col]: [...D[col], { ...doc, id: '_sim' }] }, 60, op).podeGastar;
-  if (Math.abs(depois - antes) < 0.01) return 'Não muda o quanto você pode gastar hoje.';
-  return `Depois disso, hoje ${depois < antes ? 'cai' : 'sobe'} de <b>${fmt(antes)}</b> para <b>${fmt(depois)}</b>/dia.`;
+  return [antes, depois];
+}
+function impactoLancamento(l) {
+  const [antes, depois] = podeAntesDepois(l);
+  return `<span>Pode gastar hoje</span><span>${fmt(antes)} <i>→</i> <b class="${depois < antes - 0.005 ? 'warn' : ''}">${fmt(depois)}</b></span>`;
 }
 
+// Depois de lançar, a folha mostra o sucesso (✓ que se desenha e anel que expande) com "Lançar outro" e "Desfazer".
 async function salvarLancamento(l) {
+  const [, depois] = podeAntesDepois(l);
   const [col, doc] = docLancamento(l);
   const id = await store.adicionar(col, { ...doc, origem: 'app' });
   if (l.cart) localStorage.setItem('fin-ultima-carteira', l.cart.id);
-  fecharModal();
-  toast(`${doc.descricao} · ${fmt(doc.valor)} lançado`, () => store.remover(col, id));
+  const aba = l.tipo === 'entrada' ? 'entrada' : l.tipo === 'apagar' ? 'apagar' : 'gasto';
+  const box = $('#lz'); if (!box) { toast(`${doc.descricao} · ${fmt(doc.valor)} lançado`, () => store.remover(col, id)); return; }
+  box.innerHTML = `<div class="lz-feito" role="status">
+    <span class="lz-ok-ic"><span class="lz-anel" aria-hidden="true"></span><span class="lz-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span></span>
+    <div class="lz-res">${fmt(doc.valor)} em ${esc(l.tipo === 'entrada' ? doc.descricao : l.categoria)}</div>
+    <div class="lz-res2">Agora você pode gastar ${fmt(depois)} hoje</div>
+    <div class="lz-fbtns"><button type="button" class="btn primary" data-a="lancar-aba" data-id="${aba}">Lançar outro</button><button type="button" class="btn" id="lz-desf">Desfazer</button></div>
+  </div>`;
+  $('#lz-desf').addEventListener('click', () => { store.remover(col, id); abrirLancar(aba); toast('Lançamento desfeito'); });
 }
 
 function menuNovo() {
@@ -1904,7 +1942,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.2');
+    const X = await import('./planilha.js?v=5.0.3');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
