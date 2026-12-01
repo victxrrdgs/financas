@@ -999,3 +999,25 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .dv-festa { background: #fff; color: #000; border: 0; }
 .dv-festa small { color: #555; }
 @media (prefers-reduced-motion: reduce) { .dv-quando.troca, .dv-dica { animation: none !important; } .dv-sub { transition: none; } }
+
+/* ----- Animada R7: Mais, Movimentos e o resto ----- */
+.mais-topo { display: flex; align-items: center; gap: 14px; padding: 22px 4px 16px; }
+.mais-av { width: 56px; height: 56px; font-size: 22px; }
+.mais-nome { font-size: 22px; font-weight: 300; letter-spacing: -.04em; }
+.mais-sync { font-size: 13px; color: var(--muted); }
+.mais .row { min-height: 64px; padding: 10px 16px; gap: 14px; }
+.mais .t { font-size: 16px; font-weight: 400; }
+.mais-ic { background: #1c1c1e; border-radius: 12px; }
+.mais .seta, .row .seta { color: #555; }
+.total-linha { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.total-linha b { font-weight: 500; letter-spacing: 0; }
+.row .t { font-weight: 500; }
+.row .v { font-weight: 400; }
+.chk { border-color: var(--line-hi); width: 44px; height: 44px; margin: -7px -7px -7px 0; }
+.ccard { border-radius: var(--r); }
+.ccard .cc-val { font-weight: 300; letter-spacing: -.05em; }
+.cc-btns button { border-radius: var(--r-btn); text-transform: uppercase; font: 500 12px Geist, sans-serif; letter-spacing: .06em; min-height: 44px; }
+.tag { font-weight: 500; letter-spacing: .02em; }
+.login-card h1, .lock-box h2 { font-weight: 300; letter-spacing: -.04em; }
+.pinpad button { background: rgba(255, 255, 255, .08); }
+.stats .val, .div-hero .val { font-weight: 300; }

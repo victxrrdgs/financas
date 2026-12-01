@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.6';
-import * as C from './calc.js?v=5.0.6';
-import * as P from './planos.js?v=5.0.6';
-import * as L from './lock.js?v=5.0.6';
-import { interpretar, marcar } from './parser.js?v=5.0.6';
-import { icone } from './icons.js?v=5.0.6';
-import * as H from './hoje.js?v=5.0.6';
-import * as F from './folego.js?v=5.0.6';
-import * as V from './dividas.js?v=5.0.6';
-import * as U from './ui.js?v=5.0.6';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.0.7';
+import * as C from './calc.js?v=5.0.7';
+import * as P from './planos.js?v=5.0.7';
+import * as L from './lock.js?v=5.0.7';
+import { interpretar, marcar } from './parser.js?v=5.0.7';
+import { icone } from './icons.js?v=5.0.7';
+import * as H from './hoje.js?v=5.0.7';
+import * as F from './folego.js?v=5.0.7';
+import * as V from './dividas.js?v=5.0.7';
+import * as U from './ui.js?v=5.0.7';
 
-const VERSAO = '5.0.6';
+const VERSAO = '5.0.7';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1141,16 +1141,19 @@ function ligarParar() {
 // ----- Mais (item 05): tudo que não é aba fica a no máximo 2 toques -----
 function telaMais() {
   const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  // Fluxo e Dívidas moram em Planejar (decisão do usuário, 01/12).
+  const cx = conexao(); const saldoDiv = cx ? C.saldoDivisao(divItens, usuario.uid) : 0;
   const itens = [
-    ['relatorios', 'Relatórios', 'Gastos por categoria, comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
-    ['fluxo', 'Fluxo de caixa', 'Saldo previsto dia a dia nos próximos 60 dias', ic('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'), 'data-a="ir" data-id="fluxo"'],
-    ['dividas', 'Dívidas', 'Plano para sair das dívidas, passo a passo', ic('<path d="M3 7h18v10H3z"/><path d="M7 12h4"/>'), 'data-a="ir" data-id="dividas"'],
-    ['dividir', 'Dividir contas', conexao() ? `Com ${esc(nomeOutro(conexao()))}` : 'Divida gastos com outra pessoa', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-dividir"'],
-    ...(modCom() ? [['comissoes', 'Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
-    ['conta', 'Perfil e configurações', 'Conta, bloqueio, Telegram, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
+    ['Relatórios', 'Gastos por categoria e comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
+    ['Dividir contas', cx ? `Com ${esc(nomeOutro(cx))}${saldoDiv ? ` · ${saldoDiv > 0 ? 'te deve' : 'você deve'} ${fmt(Math.abs(saldoDiv))}` : ''}` : 'Divida gastos com outras pessoas', ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-dividir"'],
+    ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
+    ['Bot do Telegram', (D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Ligado · avisos e lançamentos pelo chat' : 'Lance pelo Telegram e receba avisos', ic('<path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15z"/>'), 'data-a="cfg-telegram"'],
+    ['Perfil e configurações', 'Conta, bloqueio, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
   ];
-  return `<div class="sec" style="margin-top:18px"><div class="list g mais">${itens.map(([, t, d, i, a]) => `<button class="row" ${a}>
-    <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">›</span></button>`).join('')}</div></div>`;
+  const nome = prefs().apelido || (usuario.displayName || '').split(' ')[0] || 'Você';
+  return `<div class="mais-topo"><span class="avatar mais-av">${avatarHTML()}</span><div><div class="mais-nome">${esc(nome)}</div><div class="mais-sync">${esc(syncStatus || 'Sincronizado')}</div></div></div>
+  <nav class="list g mais" aria-label="Mais opções">${itens.map(([t, d, i, a]) => `<button class="row" ${a}>
+    <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">→</span></button>`).join('')}</nav>`;
 }
 
 // ----- Lançar em uma linha (item 02) -----
@@ -1984,7 +1987,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.0.6');
+    const X = await import('./planilha.js?v=5.0.7');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
