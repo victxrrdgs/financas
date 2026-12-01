@@ -1,15 +1,15 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.2';
-import * as C from './calc.js?v=5.2';
-import * as P from './planos.js?v=5.2';
-import * as L from './lock.js?v=5.2';
-import { interpretar, marcar } from './parser.js?v=5.2';
-import { icone } from './icons.js?v=5.2';
-import * as H from './hoje.js?v=5.2';
-import * as F from './folego.js?v=5.2';
-import * as V from './dividas.js?v=5.2';
-import * as U from './ui.js?v=5.2';
-import * as G from './grupos.js?v=5.2';
-import * as K from './caixa.js?v=5.2';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.3';
+import * as C from './calc.js?v=5.3';
+import * as P from './planos.js?v=5.3';
+import * as L from './lock.js?v=5.3';
+import { interpretar, marcar } from './parser.js?v=5.3';
+import { icone } from './icons.js?v=5.3';
+import * as H from './hoje.js?v=5.3';
+import * as F from './folego.js?v=5.3';
+import * as V from './dividas.js?v=5.3';
+import * as U from './ui.js?v=5.3';
+import * as G from './grupos.js?v=5.3';
+import * as K from './caixa.js?v=5.3';
 
 const VERSAO = '5.1';
 
@@ -397,6 +397,8 @@ function telaInicio() {
   ${hjGraficoHTML()}
 
   ${precisaDeVoce(r, p, rc)}
+
+  ${iaCardHTML()}
 
   ${fgLinhaHoje()}
 
@@ -1162,6 +1164,7 @@ function telaMais() {
     ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
     ['Caixa de entrada', D.capturas.length ? `${plural(D.capturas.length, 'gasto capturado', 'gastos capturados')} para revisar` : 'Gastos lidos das notificações do banco', ic('<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>'), 'data-a="ir" data-id="caixa"'],
     ['Regras de categoria', D.regras.length ? `${plural(D.regras.length, 'regra aprendida', 'regras aprendidas')}` : 'O que o bot aprende quando você muda a categoria', ic('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>'), 'data-a="ir" data-id="regras"'],
+    ['Insights com IA', prefs().iaDesligada ? 'Desligado · toque para ligar' : 'Ligado · insight do dia e Pergunte (Gemini)', ic('<path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>'), 'data-a="ia-toggle"'],
     ['Bot do Telegram', (D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Ligado · avisos e lançamentos pelo chat' : 'Lance pelo Telegram e receba avisos', ic('<path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15z"/>'), 'data-a="cfg-telegram"'],
     ['Perfil e configurações', 'Conta, bloqueio, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
   ];
@@ -1273,6 +1276,81 @@ function telaRegras() {
     <select data-rg="${r.id}" aria-label="Categoria de ${esc(r.chave)}">${optsCategorias(r.categoria)}</select>
     <button class="rg-del" data-a="rg-del" data-id="${r.id}" aria-label="Apagar regra ${esc(r.chave)}">✕</button></div>`).join('')}</div>` : ''}
   <div class="grp-acoes"><button class="btn primary" data-a="rg-nova">Nova regra</button></div>`;
+}
+
+// ----- IA (v5.3): insight do dia e "Pergunte", pelo app da Web do bot (a chave do Gemini fica no Apps Script) -----
+const IA_URL = 'https://script.google.com/macros/s/AKfycbxBw9hyAWU0R74u51aJYCu83IV-ezB6vBfy1r41PuceBeOpX7A4s_5nYs3czhmMfU1B/exec';
+const IA_AVISO = 'Só totais (sem nomes de lugares, pessoas ou contas) vão para o Gemini, do Google. No plano grátis o Google pode usar esses dados para melhorar o produto. Dá para desligar em Mais.';
+let iaCarregando = false;
+
+// Os mesmos números do app, só agregados.
+function iaTotais() {
+  const r = C.resumoMes(D, ym);
+  const p = P.projecao(D, 60, { comissoes: modCom() });
+  const casc = H.cascata(D, p, prefs().reserva || 0);
+  return {
+    mes: C.nomeMes(ym), diaHoje: C.hojeISO(),
+    entrouNoMes: r.entrou, jaPagoNoMes: r.pago, aindaAPagarNoMes: r.aPagar, sobraAteAgora: r.sobra, fimDoMesPrevisto: r.previsao,
+    podeGastarHoje: casc.reserva > 0 ? casc.porDia : p.podeGastar, reserva: casc.reserva,
+    proximaEntrada: p.prox ? { data: p.prox.d, emDias: C.diasAte(p.prox.d) } : null,
+    menorSaldoPrevisto60dias: { valor: p.min.s, data: p.min.d },
+    contasVencidas: r.vencidas.length,
+    categorias: H.categoriasVsMedia(D, ym).slice(0, 10).map((c) => ({ categoria: c.cat, noMes: c.valor, media3meses: c.media })),
+  };
+}
+
+async function iaPedir(tipo, pergunta = '') {
+  if (modoLocal) { await new Promise((r) => setTimeout(r, 400)); return tipo === 'insight' ? 'Modo local: Restaurantes está 40% acima da média. Segurar o delivery até sexta deixa R$ 60 a mais por dia.' : `Modo local: resposta de teste para "${pergunta}".`; }
+  const token = await store.tokenId();
+  const r = await fetch(IA_URL, { method: 'POST', body: JSON.stringify({ ia: tipo, token, totais: iaTotais(), pergunta }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.erro || 'sem resposta');
+  return j.texto;
+}
+
+function iaCardHTML() {
+  if (prefs().iaDesligada) return '';
+  const ins = D.insights.find((x) => x.id === C.hojeISO());
+  return `<section class="card g ia-card">
+    <div class="pl-h"><span class="cap">Insight do dia</span><span class="ia-tag">IA</span></div>
+    ${ins ? `<p class="ia-txt">${esc(ins.texto)}</p>`
+      : `<p class="ia-txt ia-vazio">${iaCarregando ? 'Pensando…' : 'Uma leitura rápida dos seus números de hoje.'}</p>
+         ${iaCarregando ? '' : '<button class="btn" data-a="ia-insight">Ver o insight de hoje</button>'}`}
+    <button class="btn primary ia-pergunte" data-a="ia-pergunte">Pergunte</button>
+  </section>`;
+}
+
+async function iaInsight() {
+  if (iaCarregando) return;
+  if (!prefs().iaAviso) { salvarPrefs({ iaAviso: true }); toast(IA_AVISO); }
+  iaCarregando = true; render();
+  try {
+    const texto = await iaPedir('insight');
+    await store.definir('insights', C.hojeISO(), { texto, criadoEm: Date.now() });
+  } catch (e) { toast('Não deu para gerar agora: ' + (e.message || e)); }
+  iaCarregando = false; render();
+}
+
+const IA_SUGESTOES = ['Posso pedir um iFood hoje?', 'Onde gastei mais que o normal?', 'Como estou este mês?', 'Quanto posso gastar por dia até a próxima entrada?'];
+function iaPergunte() {
+  abrirModal('Pergunte', `<form id="f-ia" class="ia-form">
+    <label class="cap" for="ia-q">Sobre os seus números</label>
+    <input id="ia-q" name="q" maxlength="300" autocomplete="off" placeholder="Posso pedir um iFood hoje?">
+    <div class="lz-sug">${IA_SUGESTOES.map((t) => `<button type="button" class="lz-s" data-iaq="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div id="ia-resp" class="ia-resp" aria-live="polite"></div>
+    <div class="acoes"><button class="btn primary">Perguntar</button></div>
+    <p class="ia-aviso">${IA_AVISO}</p></form>`);
+  const f = $('#f-ia');
+  f.querySelectorAll('[data-iaq]').forEach((b) => b.addEventListener('click', () => { $('#ia-q').value = b.dataset.iaq; f.requestSubmit(); }));
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const q = $('#ia-q').value.trim(); if (!q) return;
+    const out = $('#ia-resp'); const bt = f.querySelector('.btn.primary');
+    out.textContent = 'Pensando…'; out.classList.add('on'); bt.disabled = true;
+    try { out.textContent = await iaPedir('pergunta', q); } catch (e) { out.textContent = 'Não deu para responder agora: ' + (e.message || e); }
+    bt.disabled = false;
+  });
+  setTimeout(() => $('#ia-q').focus(), 50);
 }
 
 // ----- Lançar em uma linha (item 02) -----
@@ -2106,7 +2184,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.2');
+    const X = await import('./planilha.js?v=5.3');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3525,6 +3603,13 @@ async function mostrarPublico(tok) {
 
 // ---------------- Eventos ----------------
 const ACOES = {
+  'ia-insight': () => iaInsight(),
+  'ia-pergunte': () => iaPergunte(),
+  'ia-toggle': () => {
+    const off = !prefs().iaDesligada;
+    salvarPrefs({ iaDesligada: off });
+    toast(off ? 'Insights com IA desligados. Nada mais vai para o Gemini.' : 'Insights com IA ligados');
+  },
   'cx-ok': (id) => cxConfirmar(id),
   'cx-ign': (id) => cxIgnorar(id),
   'rg-del': (id) => {

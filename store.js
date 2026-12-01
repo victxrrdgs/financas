@@ -3,7 +3,7 @@
 import { firebaseConfig } from './firebase-config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
-export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras'];
+export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights'];
 
 export const modoLocal = !firebaseConfig || !firebaseConfig.apiKey || new URLSearchParams(location.search).has('local');
 
@@ -34,6 +34,7 @@ function criarStoreLocal() {
     async atualizar(col, id, dados) { const d = ler(); d[col][id] = { ...d[col][id], ...dados }; gravar(d); },
     async remover(col, id) { const d = ler(); delete d[col][id]; gravar(d); },
     async criarVinculo() { throw new Error('Conectar Telegram não funciona no modo local.'); },
+    async tokenId() { return null; },
     ...criarDivisaoLocal(novoId),
     async exportarTudo() { return ler(); },
     async apagarTudo() { gravar(vazio()); },
@@ -183,6 +184,7 @@ async function criarStoreFirebase() {
     async atualizar(c, id, dados) { fs.updateDoc(fs.doc(col(c), id), dados); },
     async remover(c, id) { fs.deleteDoc(fs.doc(col(c), id)); },
     // Código de uso único para ligar o Telegram a esta conta (o bot lê e apaga).
+    async tokenId() { return a.currentUser ? a.currentUser.getIdToken() : null; },
     async criarVinculo() {
       const b = new Uint8Array(12); crypto.getRandomValues(b);
       const cod = 'v' + Array.from(b, (x) => (x % 36).toString(36)).join('');

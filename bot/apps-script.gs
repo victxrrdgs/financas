@@ -234,6 +234,7 @@ function doPost(e) {
     tg('setMyCommands', { commands: [{ command: 'ajuda', description: 'Como lançar gastos' }, { command: 'contas', description: 'Seus cartões e contas' }] });
     return pagina('<h2>Conectado ✅</h2><p>Agora toque no link e depois em <b>Iniciar</b> no Telegram:</p><p><a target="_blank" style="font-size:18px" href="https://t.me/' + BOT_USER + '?start=' + codigoPareamento() + '">Abrir @' + BOT_USER + '</a></p>');
   }
+  if (e.postData && /^\{"ia"/.test(e.postData.contents || '')) return respostaIA(e.postData.contents);
   if (e.parameter && e.parameter.n) { try { receberNotificacao(e); } catch (err) { console.log('notificação: ' + err.message); } return ok; }
   console.log('doPost: tem k=' + !!(e.parameter && e.parameter.k) + ' | k confere=' + (e.parameter && e.parameter.k === PROPS.getProperty('SEGREDO')));
   if (!e.parameter || e.parameter.k !== PROPS.getProperty('SEGREDO')) return ok;
@@ -1306,3 +1307,56 @@ function resumoSemanalTodos() {
   UID = UID_DONO;
 }
 function testarSemana() { Logger.log(resumoSemanal()); Logger.log(textoAvisos()); }
+
+// ---------------- IA (Gemini) para o app: insight do dia e "Pergunte" ----------------
+// O app manda POST (text/plain) com {"ia": "insight"|"pergunta", token, totais, pergunta}.
+// O token é o ID token do Firebase (conferido no Google); a chave GEMINI_KEY fica só aqui.
+// Só totais agregados chegam aqui (sem nomes de lugares, pessoas ou contas).
+var FIREBASE_API_KEY = 'AIzaSyCBe48wnkRjWG5ScCw1pVWxFQsF1Ch_UOs'; // chave pública do app web (está no firebase-config.js)
+var MODELOS_IA = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function uidDoToken(tk) {
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(tk || '') }), headers: { Referer: 'https://victxrrdgs.github.io/financas/' }, muteHttpExceptions: true }); // a chave pode ter restrição de site
+  if (r.getResponseCode() !== 200) return null;
+  var u = (JSON.parse(r.getContentText()).users || [])[0];
+  return u ? u.localId : null;
+}
+function chamarGemini(sistema, texto) {
+  var chave = PROPS.getProperty('GEMINI_KEY'); if (!chave) throw new Error('GEMINI_KEY não configurada');
+  var corpo = JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 2048 } });
+  var ultimo = '';
+  for (var i = 0; i < MODELOS_IA.length; i++) {
+    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODELOS_IA[i] + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': chave }, payload: corpo, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      var c = (JSON.parse(r.getContentText()).candidates || [])[0];
+      var t = c && c.content && (c.content.parts || []).map(function (p) { return p.thought ? '' : (p.text || ''); }).join('').trim();
+      if (t) return t.replace(/\*\*/g, '').replace(/^\s*[*-]\s+/gm, '• ');
+    }
+    ultimo = r.getResponseCode() + ' ' + r.getContentText().slice(0, 150);
+    console.log('gemini ' + MODELOS_IA[i] + ': ' + ultimo);
+  }
+  throw new Error('Gemini sem resposta (' + ultimo.slice(0, 60) + ')');
+}
+function respostaIA(conteudo) {
+  try {
+    var j = JSON.parse(conteudo);
+    var uid = uidDoToken(j.token);
+    if (!uid) return json({ ok: false, erro: 'Entre de novo no app (login expirado).' });
+    var cache = CacheService.getScriptCache();
+    var ck = 'ia' + uid + hojeSP(0);
+    var n = Number(cache.get(ck) || 0);
+    if (n >= 25) return json({ ok: false, erro: 'Limite de perguntas de hoje atingido. Volte amanhã.' });
+    cache.put(ck, String(n + 1), 86400);
+    var sistema = 'Você é o assistente do app Minhas Finanças, de uma pessoa no Brasil. Fale em português do Brasil, direto e gentil, sem julgamento. ' +
+      'Use só os números do JSON (valores em reais; "podeGastarHoje" já desconta contas e reserva; "categorias" compara o mês com a média de 3 meses). ' +
+      'Não invente números nem lugares. Sem markdown, sem títulos. Não dê recomendação de investimento.';
+    var dados = 'Dados de hoje (' + hojeSP(0) + '): ' + JSON.stringify(j.totais || {}).slice(0, 6000);
+    var texto = j.ia === 'pergunta'
+      ? dados + '\n\nPergunta: ' + String(j.pergunta || '').slice(0, 300) + '\n\nResponda em até 4 frases curtas, com o número que importa.'
+      : dados + '\n\nEscreva UM insight do dia em até 2 frases curtas: o fato mais útil (ex.: categoria acima da média, quanto dá por dia até a entrada, risco de faltar) e uma ação concreta.';
+    return json({ ok: true, texto: chamarGemini(sistema, texto) });
+  } catch (err) {
+    console.log('ia: ' + err.message);
+    return json({ ok: false, erro: String(err.message || err).slice(0, 160) });
+  }
+}

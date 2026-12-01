@@ -1084,3 +1084,13 @@ form .chk-l, .chk-l { font: 400 15px Geist, sans-serif; text-transform: none; le
 .rg-row select { max-width: 46%; min-height: 44px; }
 .rg-del { min-width: 44px; min-height: 44px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .cx-ponto { animation: none; } .cx-frente { transition: none; } }
+
+/* ---------- IA: insight do dia e Pergunte (v5.3) ---------- */
+.ia-card { display: flex; flex-direction: column; gap: 12px; }
+.ia-tag { font: 500 11px Geist, sans-serif; letter-spacing: .08em; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--line-hi); color: var(--text-2); }
+.ia-txt { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 300; letter-spacing: -.01em; }
+.ia-vazio { color: var(--muted); font-size: 15px; }
+.ia-form input { width: 100%; min-height: 48px; }
+.ia-resp { display: none; margin: 14px 0 4px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); font-size: 16px; line-height: 1.45; white-space: pre-line; }
+.ia-resp.on { display: block; }
+.ia-aviso { margin: 10px 0 0; font-size: 12px; color: var(--faint); }
