@@ -258,6 +258,44 @@ function diagnostico() {
   Logger.log('chat liberado: ' + (PROPS.getProperty('ALLOWED_CHAT') ? 'sim' : 'não') + ' | segredo: ' + (PROPS.getProperty('SEGREDO') ? 'ok' : 'falta') + ' | url atual: ' + ScriptApp.getService().getUrl());
 }
 
+// ---------------- Open Finance (Meu Pluggy) ----------------
+// Propriedades: PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, PLUGGY_ITEMS (ids separados por vírgula). Nunca registrar os valores.
+function pluggyChave() {
+  var cache = CacheService.getScriptCache(), k = cache.get('pluggyKey');
+  if (k) return k;
+  var r = UrlFetchApp.fetch('https://api.pluggy.ai/auth', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ clientId: PROPS.getProperty('PLUGGY_CLIENT_ID'), clientSecret: PROPS.getProperty('PLUGGY_CLIENT_SECRET') }) });
+  if (r.getResponseCode() >= 300) throw new Error('Pluggy auth ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 150));
+  k = JSON.parse(r.getContentText()).apiKey;
+  cache.put('pluggyKey', k, 3000);
+  return k;
+}
+function pluggyGet(caminho) {
+  var r = UrlFetchApp.fetch('https://api.pluggy.ai' + caminho, { muteHttpExceptions: true, headers: { 'X-API-KEY': pluggyChave() } });
+  return { code: r.getResponseCode(), body: r.getContentText() ? JSON.parse(r.getContentText()) : {} };
+}
+function pluggyItens() { return String(PROPS.getProperty('PLUGGY_ITEMS') || '').split(',').map(function (s) { return s.trim(); }).filter(String); }
+
+// Teste: conta contas e transações de cada item (só números, sem valores nem chaves).
+function testarPluggy() {
+  var desde = hojeSP(-30), res = { quando: new Date().toISOString(), itens: [] };
+  try { pluggyChave(); res.auth = 'ok'; } catch (e) { res.auth = String(e.message).slice(0, 200); return res; }
+  pluggyItens().forEach(function (id, i) {
+    var it = { n: i + 1 }, item = pluggyGet('/items/' + id);
+    it.item = item.code; if (item.code < 300) { it.conector = (item.body.connector || {}).name || ''; it.status = item.body.status || ''; it.atualizado = item.body.lastUpdatedAt || ''; }
+    var ac = pluggyGet('/accounts?itemId=' + id);
+    it.contasCode = ac.code;
+    if (ac.code >= 300) { it.erro = JSON.stringify(ac.body).slice(0, 200); res.itens.push(it); return; }
+    it.contas = (ac.body.results || []).map(function (a) {
+      var t = pluggyGet('/transactions?accountId=' + a.id + '&pageSize=1'), t30 = pluggyGet('/transactions?accountId=' + a.id + '&pageSize=1&from=' + desde);
+      return { tipo: a.type + '/' + (a.subtype || ''), nome: a.name || '', transacoes: t.code < 300 ? t.body.total : 'erro ' + t.code, ultimos30d: t30.code < 300 ? t30.body.total : 'erro ' + t30.code };
+    });
+    res.itens.push(it);
+  });
+  Logger.log(JSON.stringify(res));
+  return res;
+}
+
 function processar(up) {
   var chat = up.message ? up.message.chat.id : (up.callback_query ? up.callback_query.message.chat.id : null);
   var texto = up.message && up.message.text ? up.message.text.trim() : '';
@@ -337,6 +375,19 @@ function listarVinculos() { Logger.log(JSON.stringify(chatsVinculados())); }
 function poll() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
+  if (PROPS.getProperty('PLUGGY_TESTE') !== '2') {
+    PROPS.setProperty('PLUGGY_TESTE', '2');
+    try {
+      var rp = testarPluggy(); UID = UID_DONO; fsReq('patch', 'config/pluggyTeste', paraFS({ json: JSON.stringify(rp) }));
+      var tc = 0, nc = 0, linhas = (rp.itens || []).map(function (it) {
+        if (!it.contas) return '• Item ' + it.n + ': erro ' + it.contasCode;
+        return '• Item ' + it.n + (it.conector ? ' (' + it.conector + ', ' + it.status + ')' : '') + ': ' + it.contas.map(function (c) {
+          nc++; tc += Number(c.transacoes) || 0; return String(c.nome).replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' ['+ c.tipo + '] ' + c.transacoes + ' transações (' + c.ultimos30d + ' em 30 dias)';
+        }).join('; ');
+      });
+      responder(PROPS.getProperty('ALLOWED_CHAT'), '🏦 <b>Teste Open Finance</b>\nAutenticação: ' + rp.auth + '\nItens: ' + (rp.itens || []).length + ' · contas: ' + nc + ' · transações: ' + tc + '\n' + linhas.join('\n'));
+    } catch (e) { console.log('pluggy: ' + e.message); }
+  }
   try {
     var offset = Number(PROPS.getProperty('OFFSET') || 0);
     var r = tg('getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message', 'callback_query'] });
