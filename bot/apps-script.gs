@@ -212,7 +212,12 @@ function codigoPareamento() {
   if (!c) { c = String(Math.floor(100000 + Math.random() * 900000)); PROPS.setProperty('PAREAMENTO', c); }
   return c;
 }
-function doGet() {
+function doGet(e) {
+  var voltar = e && e.parameter && e.parameter.voltar;
+  if (voltar && voltar === PROPS.getProperty('PONTE_VOLTAR')) {
+    voltarAoPoll();
+    return pagina('<h2>↩️ Bot de volta ao modo de 1 minuto</h2><p>A ponte foi desligada. As mensagens pendentes chegam em até 1 minuto.</p>');
+  }
   if (!PROPS.getProperty('BOT_TOKEN')) {
     return pagina('<h2>🤖 Configurar o bot</h2><p>1. No Telegram, abra <b>@BotFather</b> → /mybots → @' + BOT_USER + ' → <b>API Token</b> e copie.</p><p>2. Cole aqui:</p>' +
       '<form method="post" target="_top" action="' + ScriptApp.getService().getUrl() + '"><input type="hidden" name="acao" value="setup"><input name="token" placeholder="123456:ABC..." style="width:100%;padding:12px;font-size:16px" required><button style="margin-top:12px;width:100%;padding:12px;font-size:16px">Salvar e conectar</button></form>');
@@ -239,12 +244,20 @@ function doPost(e) {
   if (e.parameter && e.parameter.n) { try { receberNotificacao(e); } catch (err) { console.log('notificação: ' + err.message); } return ok; }
   console.log('doPost: tem k=' + !!(e.parameter && e.parameter.k) + ' | k confere=' + (e.parameter && e.parameter.k === PROPS.getProperty('SEGREDO')));
   if (!e.parameter || e.parameter.k !== PROPS.getProperty('SEGREDO')) return ok;
-  var up = JSON.parse(e.postData.contents);
-  var cache = CacheService.getScriptCache();
-  if (cache.get('u' + up.update_id)) return ok; // o Telegram reenvia; processa uma vez só
-  cache.put('u' + up.update_id, '1', 21600);
+  var up; try { up = JSON.parse(e.postData.contents); } catch (err) { return ok; }
+  if (!up || !up.update_id || !primeiraVez(up.update_id)) return ok; // o Telegram (ou a ponte) pode reenviar
   processar(up);
   return ok;
+}
+// Marca o update como visto; false se já foi processado (o teste e a marca ficam sob a trava).
+function primeiraVez(id) {
+  var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return !cache.get('u' + id);
+  try {
+    if (cache.get('u' + id)) return false;
+    cache.put('u' + id, '1', 21600);
+    return true;
+  } finally { lock.releaseLock(); }
 }
 
 // Rode uma vez no editor para autorizar o acesso ao Firestore e testar a leitura.
@@ -418,6 +431,7 @@ function processar(up) {
     if (up.callback_query) callback(up.callback_query);
     else if (texto === '/ajuda' || texto === '/help') responder(chat, AJUDA);
     else if (/^\/captura\b/.test(texto)) responder(chat, textoCaptura(chat, uid));
+    else if (/^\/ponte\b/.test(texto) && String(chat) === PROPS.getProperty('ALLOWED_CHAT')) comandoPonte(chat, texto);
     else if (comandoConsulta(chat, texto)) { }
     else if (texto === '/contas') responder(chat, listar('carteiras').map(function (c) { return (c.tipo === 'cartao' ? '💳 ' : '🏦 ') + c.nome; }).join('\n') || 'Nenhuma cadastrada.');
     else if (texto && perguntar(chat, texto)) { }
@@ -474,13 +488,9 @@ function listarVinculos() { Logger.log(JSON.stringify(chatsVinculados())); }
 // Busca as mensagens novas no Telegram (rodado a cada minuto por um acionador).
 function poll() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
-  if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
-  // Open Finance: uma busca por dia a partir das 7h (o Meu Pluggy atualiza a cada 24 h).
-  if (pluggyItens().length && PROPS.getProperty('OF_DIA') !== hojeSP(0) && Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H')) >= 7) {
-    PROPS.setProperty('OF_DIA', hojeSP(0));
-    try { pluggySincronizar(); } catch (e) { console.log('open finance: ' + e.message); }
-  }
   try {
+    tarefas_();
+    if (PROPS.getProperty('MODO_BOT') === 'ponte') return; // com webhook ligado o getUpdates dá erro 409
     var offset = Number(PROPS.getProperty('OFFSET') || 0);
     var r = tg('getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message', 'callback_query'] });
     (r.result || []).forEach(function (up) {
@@ -498,6 +508,80 @@ function migrarParaPolling() {
   Logger.log(JSON.stringify(tg('deleteWebhook', { drop_pending_updates: false })));
   poll();
   Logger.log('chat liberado: ' + (PROPS.getProperty('ALLOWED_CHAT') ? 'sim' : 'não'));
+}
+
+// Tarefas que não dependem de mensagens (rodam no poll ou, com a ponte, a cada 10 min).
+function tarefas_() {
+  if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
+  // Open Finance: uma busca por dia a partir das 7h (o Meu Pluggy atualiza a cada 24 h).
+  if (pluggyItens().length && PROPS.getProperty('OF_DIA') !== hojeSP(0) && Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H')) >= 7) {
+    PROPS.setProperty('OF_DIA', hojeSP(0));
+    try { pluggySincronizar(); } catch (e) { console.log('open finance: ' + e.message); }
+  }
+}
+function tarefasDoBot() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try { tarefas_(); } finally { lock.releaseLock(); }
+  if (PROPS.getProperty('MODO_BOT') === 'ponte') vigiarPonte();
+}
+
+// ---------------- Ponte (Cloudflare Worker, bot/ponte.js) ----------------
+// O Telegram chama o Worker por webhook; o Worker responde 200 na hora e repassa o update ao doPost.
+function urlApp() { return 'https://script.google.com/macros/s/' + DEPLOY_ID + '/exec'; }
+function segredoProp(nome) {
+  var s = PROPS.getProperty(nome);
+  if (!s) { s = Utilities.getUuid().replace(/-/g, ''); PROPS.setProperty(nome, s); }
+  return s;
+}
+function trocarAcionador(func, minutos) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (['poll', 'tarefasDoBot'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger(func).timeBased().everyMinutes(minutos).create();
+}
+// Liga o webhook apontando para o Worker e troca o acionador poll (1 min) pelo tarefasDoBot (10 min).
+function ligarPonte(urlWorker) {
+  urlWorker = String(urlWorker || PROPS.getProperty('PONTE_URL') || '').trim();
+  if (!/^https:\/\/\S+$/.test(urlWorker)) throw new Error('Informe a URL do Worker (https://....workers.dev).');
+  var r = tg('setWebhook', { url: urlWorker, secret_token: segredoProp('PONTE_SEGREDO'), allowed_updates: ['message', 'callback_query'], max_connections: 5 });
+  if (!r.ok) throw new Error('Telegram recusou o webhook: ' + (r.description || ''));
+  PROPS.setProperty('PONTE_URL', urlWorker);
+  PROPS.setProperty('MODO_BOT', 'ponte');
+  trocarAcionador('tarefasDoBot', 10);
+  Logger.log('Ponte ligada: ' + urlWorker);
+  return true;
+}
+// Volta ao modo antigo: apaga o webhook e religa o poll a cada minuto (as mensagens pendentes não se perdem).
+function voltarAoPoll() {
+  tg('deleteWebhook', { drop_pending_updates: false });
+  PROPS.setProperty('MODO_BOT', 'poll');
+  trocarAcionador('poll', 1);
+  Logger.log('Voltou ao poll.');
+  return true;
+}
+// Se o Telegram não consegue entregar ao Worker (fora do ar, segredo errado), volta ao poll sozinho e avisa.
+function vigiarPonte() {
+  var info = tg('getWebhookInfo', {}).result || {};
+  var erroRecente = info.last_error_date && Date.now() / 1000 - info.last_error_date < 15 * 60;
+  if (!info.url || (erroRecente && info.pending_update_count > 0)) {
+    voltarAoPoll();
+    var dono = PROPS.getProperty('ALLOWED_CHAT');
+    if (dono) responder(dono, '⚠️ A ponte do bot falhou (' + (info.last_error_message || 'webhook sumiu') + '). Voltei ao modo de 1 minuto. Para tentar de novo: /ponte ligar');
+  }
+}
+// /ponte (só o dono): mostra o estado e os dados para o Cloudflare; "/ponte ligar <url>" e "/ponte desligar".
+function comandoPonte(chat, texto) {
+  var p = texto.split(/\s+/);
+  if (p[1] === 'ligar') {
+    try { ligarPonte(p[2]); } catch (e) { return responder(chat, '⚠️ ' + e.message); }
+    return responder(chat, '✅ Ponte ligada. Mande /hoje para testar. Se não responder, abra o link de emergência do /ponte.');
+  }
+  if (p[1] === 'desligar') { voltarAoPoll(); return responder(chat, '↩️ Voltei ao modo de 1 minuto.'); }
+  var info = tg('getWebhookInfo', {}).result || {};
+  var modo = PROPS.getProperty('MODO_BOT') === 'ponte' ? 'ponte (webhook)' : 'poll (1 min)';
+  responder(chat, '🌉 <b>Ponte do bot</b>\nModo: ' + modo +
+    (info.url ? '\nPendentes: ' + info.pending_update_count + ' | último erro: ' + (info.last_error_message || 'nenhum') : '') +
+    '\n\n<b>Secrets do Worker</b>\nAPPS_SCRIPT_URL:\n<code>' + urlApp() + '?k=' + segredoProp('SEGREDO') + '</code>\n\nWEBHOOK_SECRET:\n<code>' + segredoProp('PONTE_SEGREDO') + '</code>' +
+    '\n\nDepois: <code>/ponte ligar https://SEU-WORKER.workers.dev</code>' +
+    '\n\n🆘 Se o bot parar de responder, abra:\n' + urlApp() + '?voltar=' + segredoProp('PONTE_VOLTAR'));
 }
 
 
