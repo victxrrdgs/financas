@@ -1,4 +1,4 @@
-// Bot do Telegram · Minhas Finanças (@violinhabot) — Google Apps Script
+// Bot do Telegram · Moss (@violinhabot) — Google Apps Script
 // Acessa o Firestore com a sua própria conta Google (sem chave secreta).
 // Configuração: abra a URL do app da Web, cole o token do @BotFather e toque no link de /start.
 
@@ -517,9 +517,17 @@ function migrarParaPolling() {
   Logger.log('chat liberado: ' + (PROPS.getProperty('ALLOWED_CHAT') ? 'sim' : 'não'));
 }
 
+// Suba estes números para o bot reaplicar o perfil ou a foto no próximo acionador.
+var PERFIL_V = '3';
+var FOTO_V = '1';
 // Tarefas que não dependem de mensagens (rodam no poll ou, com a ponte, a cada 10 min).
 function tarefas_() {
-  if (PROPS.getProperty('PERFIL_V') !== '2') { try { configurarPerfilBot(); PROPS.setProperty('PERFIL_V', '2'); } catch (e) { console.log('perfil: ' + e.message); } }
+  // Perfil (nome Moss Bot, descrição, comandos) e foto: até dar certo, no máximo uma tentativa por hora.
+  if ((PROPS.getProperty('PERFIL_V') !== PERFIL_V || PROPS.getProperty('FOTO_V') !== FOTO_V) && Date.now() - Number(PROPS.getProperty('PERFIL_TENTOU') || 0) > 3600000) {
+    PROPS.setProperty('PERFIL_TENTOU', String(Date.now()));
+    try { if (PROPS.getProperty('PERFIL_V') !== PERFIL_V && configurarPerfilBot()) PROPS.setProperty('PERFIL_V', PERFIL_V); } catch (e) { console.log('perfil: ' + e.message); }
+    try { if (PROPS.getProperty('FOTO_V') !== FOTO_V && fotoPerfilBot()) PROPS.setProperty('FOTO_V', FOTO_V); } catch (e) { console.log('foto: ' + e.message); }
+  }
   // Open Finance: uma busca por dia a partir das 7h (o Meu Pluggy atualiza a cada 24 h).
   if (pluggyItens().length && PROPS.getProperty('OF_DIA') !== hojeSP(0) && Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H')) >= 7) {
     PROPS.setProperty('OF_DIA', hojeSP(0));
@@ -1496,10 +1504,12 @@ function comandoConsulta(chat, texto) {
 }
 
 
-// Nome, bio, descrição e menu de comandos do bot (rode uma vez)
+// Nome, bio, descrição e menu de comandos do bot. Roda sozinho pelo tarefas_ quando PERFIL_V muda;
+// devolve true só se o Telegram aceitou tudo (setMyName tem limite de pedidos e às vezes pede para esperar).
+var NOME_BOT = 'Moss Bot';
 function configurarPerfilBot() {
   var r = [];
-  r.push(tg('setMyName', { name: 'Moss' }));
+  r.push(tg('setMyName', { name: NOME_BOT }));
   r.push(tg('setMyShortDescription', { short_description: 'Seu assistente financeiro: lance gastos, mande comprovantes e consulte saldo e faturas. 💸' }));
   r.push(tg('setMyDescription', { description: '💸 Lance gastos escrevendo, como "50 mercado nubank"\n📷 Mande a foto do comprovante e eu leio o valor\n💳 /fatura, /saldo e /hoje para consultar\n☀️ Avisos diários de vencimentos e orçamento\n\nPara começar: app Moss → Perfil → Conectar Telegram.' }));
   r.push(tg('setMyCommands', { commands: [
@@ -1513,6 +1523,30 @@ function configurarPerfilBot() {
     { command: 'sair', description: 'Desconectar este Telegram' }
   ] }));
   r.forEach(function (x, i) { Logger.log(i + ': ' + JSON.stringify(x)); });
+  return r.every(function (x) { return x && x.ok; });
+}
+
+// Foto do bot = ícone do app (versão maskable, fundo cheio, que fica bem no recorte redondo do Telegram).
+// O Telegram só aceita JPG enviado como arquivo novo (multipart com attach://). Cada envio cria uma foto nova: rodar uma vez.
+var FOTO_BOT = 'https://mossapp.pages.dev/icons/maskable-512.png';
+function fotoPerfilBot() {
+  var png = UrlFetchApp.fetch(FOTO_BOT + '?v=' + Date.now(), { muteHttpExceptions: true });
+  if (png.getResponseCode() !== 200) { Logger.log('foto: ícone não baixou (' + png.getResponseCode() + ')'); return false; }
+  var jpg = png.getBlob().getAs('image/jpeg').setName('moss.jpg');
+  var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + PROPS.getProperty('BOT_TOKEN') + '/setMyProfilePhoto', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { photo: JSON.stringify({ type: 'static', photo: 'attach://foto' }), foto: jpg }
+  });
+  Logger.log('foto: ' + r.getContentText());
+  var j = JSON.parse(r.getContentText() || '{}');
+  return !!j.ok;
+}
+
+// Rode no editor para aplicar agora (sem esperar o acionador): nome, descrição, comandos e foto.
+function atualizarPerfilBot() {
+  var a = configurarPerfilBot(); if (a) PROPS.setProperty('PERFIL_V', PERFIL_V);
+  var b = fotoPerfilBot(); if (b) PROPS.setProperty('FOTO_V', FOTO_V);
+  Logger.log('perfil: ' + (a ? 'ok' : 'falhou') + ' · foto: ' + (b ? 'ok' : 'falhou'));
 }
 
 
