@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.13';
-import * as C from './calc.js?v=5.13';
-import * as P from './planos.js?v=5.13';
-import * as L from './lock.js?v=5.13';
-import { interpretar, marcar } from './parser.js?v=5.13';
-import { icone, vigiarEmojis } from './icons.js?v=5.13';
-import * as H from './hoje.js?v=5.13';
-import * as F from './folego.js?v=5.13';
-import * as V from './dividas.js?v=5.13';
-import * as U from './ui.js?v=5.13';
-import * as G from './grupos.js?v=5.13';
-import * as K from './caixa.js?v=5.13';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.13';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.13';
-import * as A from './ajuda.js?v=5.13';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.14';
+import * as C from './calc.js?v=5.14';
+import * as P from './planos.js?v=5.14';
+import * as L from './lock.js?v=5.14';
+import { interpretar, marcar } from './parser.js?v=5.14';
+import { icone, vigiarEmojis } from './icons.js?v=5.14';
+import * as H from './hoje.js?v=5.14';
+import * as F from './folego.js?v=5.14';
+import * as V from './dividas.js?v=5.14';
+import * as U from './ui.js?v=5.14';
+import * as G from './grupos.js?v=5.14';
+import * as K from './caixa.js?v=5.14';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.14';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.14';
+import * as A from './ajuda.js?v=5.14';
 
-const VERSAO = '5.13';
+const VERSAO = '5.14';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -374,7 +374,7 @@ function seletorMes(ano) {
   const atual = C.ymAtual();
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${C.pad(i + 1)}`);
   abrirModal('Escolher mês', `
-    <div class="ano-nav"><button class="ico g" data-a="ano" data-id="${ano - 1}">‹</button><b>${ano}</b><button class="ico g" data-a="ano" data-id="${ano + 1}">›</button></div>
+    <div class="ano-nav"><button class="ico g" data-a="ano" data-id="${ano - 1}" aria-label="Ano anterior">‹</button><b>${ano}</b><button class="ico g" data-a="ano" data-id="${ano + 1}" aria-label="Próximo ano">›</button></div>
     <div class="mes-grid">${meses.map((m) => `<button class="${m === ym ? 'sel' : ''} ${m === atual ? 'atual' : ''}" data-a="escolher-mes" data-id="${m}">${C.nomeMes(m, true)}</button>`).join('')}</div>
     <button class="btn big" data-a="escolher-mes" data-id="${atual}">📅 Ir para o mês atual (${C.rotuloMes(atual).toLowerCase()})</button>`);
 }
@@ -1096,7 +1096,7 @@ function telaPlanejar() {
       : `<div class="vazio g"><span class="big">🏦</span>Cadastre suas contas (Nubank, Itaú, dinheiro…) e cartões para ver o saldo de cada uma.${vazioBtn('Cadastrar conta', 'nova-carteira', 'conta')}</div>`}
   </div>
 
-  <div class="sec"><button class="add-btn" data-a="recorrencias">🔁 Gerenciar recorrências</button></div>`;
+  <div class="sec"><button class="add-btn" data-a="recorrencias">🔁 O que se repete todo mês</button></div>`;
 }
 
 // ----- Relatórios -----
@@ -1258,7 +1258,7 @@ function capturarDesfazer(acao) {
 function blocoRecorrente(rec) {
   if (!rec) return '';
   return `<div class="aviso">🔁 Lançamento recorrente. Alterações aqui valem só para este mês.
-    ${rec.fim ? `<br>Recorrência encerrada em ${C.rotuloMes(rec.fim)}.` : `<br><button type="button" class="btn" style="margin-top:10px;width:100%" data-parar="${rec.id}">Parar de repetir depois deste mês</button>`}</div>`;
+    ${rec.fim ? `<br>Parou de repetir em ${C.rotuloMes(rec.fim)}.` : `<br><button type="button" class="btn" style="margin-top:10px;width:100%" data-parar="${rec.id}">Parar de repetir depois deste mês</button>`}</div>`;
 }
 function ligarParar() {
   const b = $('#modal-corpo [data-parar]');
@@ -1887,7 +1887,7 @@ function verFatura(cardId) {
     </div>
     ${f.saldoAnterior > 0 ? `<div class="list g" style="margin-top:14px">
       <div class="row"><div class="ic" style="--c:#fb7185">⏳</div><div class="info"><div class="t">Saldo da fatura de ${C.nomeMes(f.mesAnterior).toLowerCase()} (não paga)</div><div class="m">Venceu sem pagamento e foi somada a esta fatura</div></div><div class="v">${fmt(f.saldoAnterior)}</div></div>
-      ${f.jurosEst ? `<div class="row"><div class="ic" style="--c:#fbbf24">📈</div><div class="info"><div class="t">Juros, multa e IOF (estimativa)</div><div class="m">≈${C.taxaAtraso(f.card).toFixed(1).replace('.', ',')}% sobre o saldo em atraso · o valor real vem na fatura do banco</div></div><div class="v">${fmt(f.jurosEst)}</div></div>` : `<div class="row"><div class="ic" style="--c:#fbbf24">📈</div><div class="info"><div class="t">+ juros do banco</div><div class="m">Cadastre a taxa de juros do cartão (editar cartão) para o app estimar</div></div></div>`}
+      ${f.jurosEst ? `<div class="row"><div class="ic" style="--c:#fbbf24">📈</div><div class="info"><div class="t">Juros, multa e imposto (IOF), estimativa</div><div class="m">≈${C.taxaAtraso(f.card).toFixed(1).replace('.', ',')}% sobre o saldo em atraso · o valor real vem na fatura do banco</div></div><div class="v">${fmt(f.jurosEst)}</div></div>` : `<div class="row"><div class="ic" style="--c:#fbbf24">📈</div><div class="info"><div class="t">+ juros do banco</div><div class="m">Cadastre a taxa de juros do cartão (editar cartão) para o app estimar</div></div></div>`}
     </div>` : ''}
     ${f.rolada ? '<div class="aviso">⚠️ Esta fatura venceu sem pagamento. O valor já está somado à fatura do mês seguinte, com juros. Pagando a próxima fatura, esta também fica quitada.</div>' : ''}
     <div class="sec" style="margin-top:16px">
@@ -2009,8 +2009,8 @@ function formCarteira(c, tipoPadrao) {
       </div>
       <input name="saldoInicial" inputmode="decimal" placeholder="0,00" value="${Math.abs(Number(c.saldoInicial || 0)).toFixed(2).replace('.', ',')}">
       ${novo ? '' : `<label>🔍 Conferir saldo: quanto o banco mostra hoje? (opcional)</label><input name="saldoReal" inputmode="decimal" placeholder="Saldo no app: ${fmt(C.saldoCarteira(D, c))}">`}
-      <label>Juros do cheque especial (% ao mês, opcional) ${A.botao('chequeEspecial')}</label><input name="jurosNegativo" inputmode="decimal" placeholder="Padrão: 8" value="${c.jurosNegativo ? String(c.jurosNegativo).replace('.', ',') : ''}">
-      <div class="aviso">Quanto havia nesta conta ao começar a usar o app. Use <b>Negativo</b> se a conta está no cheque especial ou com saldo devedor. Entradas, contas pagas e transferências ligadas a ela atualizam o saldo, que também pode ficar negativo.</div>
+      <label>Juros da conta no negativo (cheque especial), % ao mês, opcional ${A.botao('chequeEspecial')}</label><input name="jurosNegativo" inputmode="decimal" placeholder="Padrão: 8" value="${c.jurosNegativo ? String(c.jurosNegativo).replace('.', ',') : ''}">
+      <div class="aviso">Quanto havia nesta conta ao começar a usar o app. Use <b>Negativo</b> se a conta está no negativo (cheque especial) ou devendo ao banco. Entradas, contas pagas e transferências ligadas a ela atualizam o saldo, que também pode ficar negativo.</div>
     </div>
     <div id="campos-cartao">
       <label>Limite (opcional) ${A.botao('limite')}</label><input name="limite" inputmode="decimal" placeholder="0,00" value="${c.limite ? Number(c.limite).toFixed(2).replace('.', ',') : ''}">
@@ -2018,7 +2018,7 @@ function formCarteira(c, tipoPadrao) {
         <div><label>Dia do fechamento ${A.botao('fechamento')}</label><input name="fechamento" type="number" min="1" max="31" value="${c.fechamento || 1}"></div>
         <div><label>Dia do vencimento</label><input name="vencimento" type="number" min="1" max="31" value="${c.vencimento || 10}"></div>
       </div>
-      <label>Juros do rotativo (% ao mês, opcional) ${A.botao('rotativo')}</label><input name="jurosAtraso" inputmode="decimal" placeholder="Ex.: 15,99" value="${c.jurosAtraso ? String(c.jurosAtraso).replace('.', ',') : ''}">
+      <label>Juros da fatura paga em parte ou atrasada (rotativo), % ao mês, opcional ${A.botao('rotativo')}</label><input name="jurosAtraso" inputmode="decimal" placeholder="Ex.: 15,99" value="${c.jurosAtraso ? String(c.jurosAtraso).replace('.', ',') : ''}">
       <div class="aviso">Está na fatura do banco ("Juros do rotativo" ou "Juros máximos do contrato"). Serve para o app estimar os juros quando uma fatura atrasa e passa para o mês seguinte.</div>
     </div>
     ${botoes(!novo)}
@@ -2132,16 +2132,16 @@ function formMeta(m) {
 function gerenciarRecorrencias() {
   const h = C.ymAtual();
   const ativas = D.recorrentes.filter((r) => !r.fim || r.fim >= h);
-  abrirModal('Recorrências', ativas.length ? `<div class="list g">${ativas.map((r) => `<div class="row">
+  abrirModal('Repete todo mês', ativas.length ? `<div class="list g">${ativas.map((r) => `<div class="row">
       <div class="ic" style="--c:${r.tipo === 'entrada' ? '#4ade80' : C.catInfo(r.categoria).c}">${icone(r.tipo === 'entrada' ? '💰' : C.catInfo(r.categoria).e)}</div>
       <div class="info"><div class="t">${esc(r.descricao)}</div><div class="m">Todo dia ${r.dia}${r.tipo === 'compra' ? ` · 💳 ${esc(carteira(r.carteiraId)?.nome || 'cartão removido')}` : ''}${r.fim ? ' · até ' + C.rotuloMes(r.fim).toLowerCase() : ''}</div></div>
       <div class="v ${r.tipo === 'entrada' ? 'pos' : ''}">${fmt(r.valor)}</div>
       ${r.fim ? '' : `<button class="btn danger t-r" style="flex:0;padding:8px 12px" data-encerrar="${r.id}">Encerrar</button>`}
     </div>`).join('')}</div>
     <div class="aviso">Encerrar mantém o que já foi lançado e para de criar depois de ${C.rotuloMes(ym).toLowerCase()}. Para mudar o valor, encerre e crie de novo.</div>`
-    : `<div class="vazio g">Nenhuma recorrência ativa. Ao criar uma conta ou entrada, marque "Repetir todo mês".${vazioBtn('Nova conta fixa', 'passo-fixa')}</div>`);
+    : `<div class="vazio g">Nada se repetindo todo mês. Ao criar uma conta ou entrada, marque "Repetir todo mês".${vazioBtn('Nova conta fixa', 'passo-fixa')}</div>`);
   $$('#modal-corpo [data-encerrar]').forEach((b) => b.addEventListener('click', () => {
-    store.atualizar('recorrentes', b.dataset.encerrar, { fim: ym }); fecharModal(); toast('Recorrência encerrada');
+    store.atualizar('recorrentes', b.dataset.encerrar, { fim: ym }); fecharModal(); toast('Não vai mais se repetir');
   }));
 }
 
@@ -2192,7 +2192,7 @@ function telaConta() {
     ${linhaConta('cfg-apelido', '👋', '#facc15', 'Como quer ser chamado', seta(esc(p.apelido || (usuario.displayName || '').split(' ')[0] || '—')))}
     ${linhaConta('cfg-inicio', '📅', '#ff8a4c', 'Início do mês financeiro', seta(`Dia ${C.diaInicio()}`))}
     ${linhaConta('cfg-categorias', '🏷️', '#f472b6', 'Categorias', seta(nCats ? `${nCats} ${nCats === 1 ? 'personalizada' : 'personalizadas'}` : 'Padrão'))}
-    ${linhaConta('recorrencias', '🔁', '#818cf8', 'Recorrências', seta(String(D.recorrentes.filter((r) => !r.fim || r.fim >= C.ymAtual()).length)))}
+    ${linhaConta('recorrencias', '🔁', '#818cf8', 'Repete todo mês (recorrências)', seta(String(D.recorrentes.filter((r) => !r.fim || r.fim >= C.ymAtual()).length)))}
   </div></div>
 
   <div class="sec"><div class="sec-h"><h3>Pessoas</h3></div><div class="list g">
@@ -2261,7 +2261,7 @@ function configApelido() {
 
 function configInicio() {
   abrirModal('Início do mês financeiro', `<form id="f">
-    <div class="aviso" style="margin-top:4px">Se seu salário cai no dia 5, por exemplo, use <b>dia 5</b>: o "mês de novembro" vai de 05/11 a 04/12, e o resumo, os orçamentos e as recorrências seguem esse período.</div>
+    <div class="aviso" style="margin-top:4px">Se seu salário cai no dia 5, por exemplo, use <b>dia 5</b>: o "mês de novembro" vai de 05/11 a 04/12, e o resumo, os orçamentos e as contas fixas seguem esse período.</div>
     <label>Dia em que o mês começa ${A.botao('mesFinanceiro')}</label><input name="dia" type="number" min="1" max="28" required value="${C.diaInicio()}">
     <div class="aviso" id="prev-dia"></div>
     <div class="acoes"><button class="btn primary">Salvar</button></div></form>`);
@@ -2437,7 +2437,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.13');
+    const X = await import('./planilha.js?v=5.14');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2754,11 +2754,11 @@ function telaFluxo() {
       <div class="info"><div class="t">${esc(e.t)}</div><div class="m">${C.dataBR(e.d)}${e.k === 'vencida' ? ' · vencida (contada para hoje)' : ''} · saldo depois: <span class="${e.saldo < 0 ? 'neg' : ''}">${fmt(e.saldo)}</span></div></div>
       <div class="v ${e.v > 0 ? 'pos' : ''}">${e.v > 0 ? '+' : '−'} ${fmt(Math.abs(e.v))}</div></div>`).join('')}</div>` : '<div class="vazio g">Nada previsto para os próximos 60 dias.</div>'}
   </div>
-  <p class="rodape">A previsão usa o saldo das suas contas, contas a pagar, entradas, recorrências, faturas (com assinaturas) e comissões. Mantenha os saldos conferidos para ela ficar precisa.</p>`;
+  <p class="rodape">A previsão usa o saldo das suas contas, contas a pagar, entradas, contas fixas, faturas (com assinaturas) e comissões. Mantenha os saldos conferidos para ela ficar precisa.</p>`;
 }
 
 const DICAS_DIV = {
-  'Fatura em atraso': 'Rotativo do cartão é o juro mais caro. Peça ao banco o parcelamento da fatura: costuma ter juro bem menor, e por lei os encargos do rotativo não passam de 100% da dívida.',
+  'Fatura em atraso': 'Os juros da fatura atrasada (rotativo) são os mais caros. Peça ao banco o parcelamento da fatura: costuma ter juro bem menor, e por lei esses juros não passam de 100% da dívida.',
   'Cheque especial': 'Cheque especial cobra até 8% ao mês. Se não der para cobrir logo, troque por um empréstimo pessoal ou consignado com taxa menor e use o dinheiro para zerar a conta.',
   acordo: 'Acordo em dia não gera juro novo. Coloque as parcelas no débito automático ou num lembrete, e não use o cartão renegociado enquanto o acordo durar.',
   'Conta vencida': 'Conta vencida tem multa de até 2% e juros de cerca de 1% ao mês. Pague antes das que têm corte de serviço ou negativação.',
@@ -2784,13 +2784,13 @@ function guiaDividas(ds, sim, aporte, minimo) {
   if (par.length) passos.push({ t: 'Mantenha os acordos em dia', d: `${plural(par.length, 'acordo soma', 'acordos somam')} ${fmt(parcelasMes)} por mês, sem juros novos se pagos no vencimento${ultimo ? `; o último termina em ${C.rotuloMes(C.somarMes(C.ymAtual(), ultimo)).toLowerCase()}` : ''}. Atrasar uma parcela pode cancelar o acordo e trazer a dívida cheia de volta.` });
   passos.push(sim.viavel
     ? { t: 'Siga o plano', d: `Separando ${fmt(aporte)} por mês, você fica livre das dívidas em ${plural(sim.meses, 'mês', 'meses')} (${C.rotuloMes(C.somarMes(C.ymAtual(), sim.meses)).toLowerCase()}), pagando ${fmt(sim.juros)} de juros até lá.` }
-    : { t: 'Ajuste o valor mensal', d: `Com ${fmt(aporte)} por mês a dívida cresce. O mês mais pesado exige ${fmt(minimo)}: aumente o valor no simulador ou negocie o rotativo com o banco.` });
+    : { t: 'Ajuste o valor mensal', d: `Com ${fmt(aporte)} por mês a dívida cresce. O mês mais pesado exige ${fmt(minimo)}: aumente o valor no simulador ou negocie a fatura atrasada (rotativo) com o banco.` });
   const mesDe = (n) => C.rotuloMes(C.somarMes(C.ymAtual(), n));
   const nomeDe = (id) => esc(ds.find((d) => d.id === id)?.nome || id);
   // Comparação das estratégias com o mesmo valor mensal, e o cenário de pagar só o mínimo.
   const cenarios = [
-    ['Avalanche', 'maior juro primeiro', P.simular(ds, aporte, 'avalanche'), aporte],
-    ['Bola de neve', 'menor dívida primeiro', P.simular(ds, aporte, 'bola'), aporte],
+    ['Juro mais caro primeiro', 'método avalanche', P.simular(ds, aporte, 'avalanche'), aporte],
+    ['Menor dívida primeiro', 'método bola de neve', P.simular(ds, aporte, 'bola'), aporte],
     ['Só o mínimo', `${fmt(minimo)} por mês`, P.simular(ds, minimo, prefs().planoEstrategia || 'avalanche'), minimo],
   ];
   const cmp = cenarios.map(([n, d, s]) => `<div class="row"><div class="info"><div class="t">${n}</div><div class="m">${d}</div></div>
@@ -2818,7 +2818,7 @@ function guiaDividas(ds, sim, aporte, minimo) {
   return `<div class="sec"><div class="sec-h"><h3>Seu plano, passo a passo</h3></div>
     <div class="list g guia">${passos.map((p, i) => `<div class="row"><div class="ic" style="--c:#c6f432">${i + 1}</div><div class="info"><div class="t">${esc(p.t)}</div><div class="m">${p.d}</div></div></div>`).join('')}</div></div>
   <div class="sec"><div class="sec-h"><h3>Comparar estratégias</h3></div><div class="list g guia">${cmp}</div>
-    <p class="vazio-txt" style="margin-top:8px">Mesmo valor mensal nas duas primeiras. O rotativo do cartão para de crescer quando os juros chegam a 100% da dívida, como manda a lei.</p></div>
+    <p class="vazio-txt" style="margin-top:8px">Mesmo valor mensal nas duas primeiras. Os juros da fatura atrasada (rotativo) param de crescer quando os juros chegam a 100% da dívida, como manda a lei.</p></div>
   ${extras}
   ${linhas ? `<div class="sec"><details class="dicas plano-mes"><summary>Mês a mês: quanto pagar em cada dívida</summary>${linhas}</details></div>` : ''}`;
 }
@@ -2829,7 +2829,7 @@ let dvExtra = 0;
 let dvModo = null;   // aba de estratégia: null = a salva (avalanche/bola); 'minimo' só para ver
 let dvAberta = null; // dívida aberta na lista
 let dvQuandoAnt = '';
-const DV_MODOS = [['avalanche', 'Avalanche', 'Paga primeiro o juro mais caro. É a que economiza mais.'], ['bola', 'Bola de neve', 'Paga primeiro a menor dívida. Vitórias rápidas que motivam.'], ['minimo', 'Só mínimo', 'Só as parcelas e o mínimo de cada mês: o custo de não acelerar.']];
+const DV_MODOS = [['avalanche', 'Juro maior', 'Paga primeiro o juro mais caro (método avalanche). É o que economiza mais.'], ['bola', 'Menor dívida', 'Paga primeiro a menor dívida (método bola de neve). Vitórias rápidas que motivam.'], ['minimo', 'Só mínimo', 'Só as parcelas e o mínimo de cada mês: o custo de não acelerar.']];
 let dvSel = null;
 let dvTocando = null;
 const dvReduz = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3056,7 +3056,7 @@ function telaDividas() {
       <div class="info"><div class="t">${esc(r.descricao)}</div>
       <div class="v">${fmt(r.valor)} <span class="t-r" style="color:var(--faint)">por mês</span></div>
       <div class="m">${i.pagas} de ${i.total} pagas · termina em ${C.rotuloMes(r.fim).toLowerCase()} · faltam ${fmt(i.saldo)}</div></div></button>`; }).join('')
-      : `<div class="vazio g">Cadastre financiamentos (carro, casa, crediário) para acompanhar o saldo devedor e quando termina.${vazioBtn('Novo financiamento', 'novo-financiamento')}</div>`}
+      : `<div class="vazio g">Cadastre financiamentos (carro, casa, crediário) para acompanhar quanto falta pagar (saldo devedor) e quando termina.${vazioBtn('Novo financiamento', 'novo-financiamento')}</div>`}
   </div>`;
 }
 
@@ -3073,7 +3073,7 @@ function formFinanciamento(r) {
     </div>
     <div class="linha">
       <div><label>Dia do vencimento</label><input name="dia" type="number" min="1" max="31" required value="${r.dia}"></div>
-      <div><label>Juros (% a.m., opcional)</label><input name="juros" inputmode="decimal" placeholder="Ex.: 1,49" value="${r.juros ? String(r.juros).replace('.', ',') : ''}"></div>
+      <div><label>Juros (% ao mês, opcional)</label><input name="juros" inputmode="decimal" placeholder="Ex.: 1,49" value="${r.juros ? String(r.juros).replace('.', ',') : ''}"></div>
     </div>
     <div class="linha">
       <div><label>Categoria</label><select name="categoria">${optsCategorias(r.categoria)}</select></div>
@@ -3087,7 +3087,7 @@ function formFinanciamento(r) {
   const prev = () => {
     const f = new FormData(form); const v = C.parseValor(f.get('valor')); const tot = Number(f.get('total')); const pg = Number(f.get('pagas'));
     const rest = Math.max(0, tot - pg);
-    $('#prev-fin').innerHTML = v > 0 && tot ? `Faltam <b>${rest} parcelas</b> · saldo devedor <b>${fmt(rest * v)}</b> · termina em <b>${C.rotuloMes(C.somarMes(C.ymAtual(), rest - 1)).toLowerCase()}</b>.` : 'Preencha valor e parcelas.';
+    $('#prev-fin').innerHTML = v > 0 && tot ? `Faltam <b>${rest} parcelas</b> · falta pagar <b>${fmt(rest * v)}</b> · termina em <b>${C.rotuloMes(C.somarMes(C.ymAtual(), rest - 1)).toLowerCase()}</b>.` : 'Preencha valor e parcelas.';
   };
   form.addEventListener('input', prev); prev();
   form.addEventListener('submit', (ev) => {

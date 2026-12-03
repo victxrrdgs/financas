@@ -8,18 +8,18 @@
   --line-hi: #2f2f2f;               /* bordas */
   --text: #fff;
   --text-2: #b5b5b5;                /* secundário */
-  --muted: #898989;                 /* rótulos */
-  --faint: #6e6e6e;                 /* setas, legendas */
+  --muted: #9a9a9a;                 /* rótulos (AA: 5,3:1 sobre o cartão mais claro) */
+  --faint: #8c8c8c;                 /* setas, legendas (AA: 4,5:1 sobre cartão) */
   --lime: #c6f432;                  /* só para "deu certo": pago, lançado, aba ativa */
   --red: #ff8a7a;                   /* coral */
   --amber: #ffc75a;
   --green: var(--lime);
   /* Escala de tipografia (v5.5): um tamanho e um peso por nível. Não usar font-size/weight avulsos. */
-  --fs-hero: 56px; --fw-hero: 300;  /* número herói */
-  --fs-t: 30px;    --fw-t: 300;     /* título e números grandes */
-  --fs-st: 20px;   --fw-st: 500;    /* subtítulo */
-  --fs-tx: 15px;   --fw-tx: 400;    /* texto */
-  --fs-r: 12px;    --fw-r: 500;     /* rótulo, legenda */
+  --fs-hero: 3.5rem; --fw-hero: 300;  /* número herói */
+  --fs-t: 1.875rem;    --fw-t: 300;     /* título e números grandes */
+  --fs-st: 1.25rem;   --fw-st: 500;    /* subtítulo */
+  --fs-tx: 0.9375rem;   --fw-tx: 400;    /* texto */
+  --fs-r: 0.75rem;    --fw-r: 500;     /* rótulo, legenda */
   --r: 22px; --r-sm: 14px; --r-btn: 14px; --r-sheet: 32px;
   --ease: cubic-bezier(.2, .9, .1, 1);
   --st: env(safe-area-inset-top, 0px);
@@ -374,7 +374,7 @@ body.travado #app, body.travado #modal { display: none !important; }
 .hstats b { display: block; font-size: var(--fs-tx); font-weight: var(--fw-tx); margin-top: 3px; font-variant-numeric: tabular-nums; }
 .hstats small { color: var(--faint); font-size: var(--fs-r); font-weight: var(--fw-r); }
 .heat i { cursor: pointer; display: grid; place-items: center; }
-.heat i b { font-size: var(--fs-r); font-weight: var(--fw-r); color: rgba(255, 255, 255, .45); font-style: normal; }
+.heat i b { font-size: var(--fs-r); font-weight: var(--fw-r); color: rgba(255, 255, 255, .62); font-style: normal; }
 .heat i.l3 b, .heat i.l4 b { color: var(--bg); }
 .heat i.fut { opacity: .35; }
 .heat i.sel { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -763,7 +763,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 input[type=range]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 8px; }
 
 /* Seta que gira */
-.seta-g { display: inline-block; transition: transform .35s ease; font-size: 18px; line-height: 1; }
+.seta-g { display: inline-block; transition: transform .35s ease; font-size: 1.125rem; line-height: 1; }
 [aria-expanded="true"] > .seta-g { transform: rotate(180deg); }
 
 /* Formulários e folhas */
@@ -938,11 +938,11 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 
 /* ----- Animada R5: Fôlego (e cabeçalho das subtelas) ----- */
 .sub-topo { display: flex; align-items: center; gap: 12px; padding: 12px 0 4px; }
-.ico-volta { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-hi); display: grid; place-items: center; font-size: 16px; flex: none; }
+.ico-volta { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-hi); display: grid; place-items: center; font-size: 1rem; flex: none; }
 .fg-hero { padding: 14px 4px 0; }
 .fg-hero h1 { margin: 0; font-size: var(--fs-t); font-weight: var(--fw-t); letter-spacing: -.05em; line-height: 1.1; }
 .fg-dura { display: flex; align-items: flex-end; gap: 12px; margin-top: 14px; }
-.fg-n { font-size: 120px !important; letter-spacing: -.07em; }
+.fg-n { font-size: min(7.5rem, 32vw) !important; letter-spacing: -.07em; }
 .fg-suf { font-size: var(--fs-st); font-weight: var(--fw-st); padding-bottom: 14px; }
 .fg-suf small { display: block; font-size: var(--fs-tx); font-weight: var(--fw-tx); color: var(--muted); margin-top: 2px; }
 .fg-card { margin-top: 14px; }
@@ -1011,7 +1011,7 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 
 /* ----- Animada R7: Mais, Movimentos e o resto ----- */
 .mais-topo { display: flex; align-items: center; gap: 14px; padding: 22px 4px 16px; }
-.mais-av { width: 56px; height: 56px; font-size: 22px; }
+.mais-av { width: 56px; height: 56px; font-size: 1.375rem; }
 .mais-nome { font-size: var(--fs-st); font-weight: var(--fw-st); letter-spacing: -.04em; }
 .mais-sync { font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--muted); }
 .mais .row { min-height: 64px; padding: 10px 16px; gap: 14px; }
@@ -1173,7 +1173,7 @@ button.sw { border: 0; padding: 0; cursor: pointer; min-width: 50px; }
 .pp-item b, .pp-ok b { display: block; font-size: var(--fs-tx); font-weight: var(--fw-st); }
 .pp-item small { display: block; font-size: var(--fs-r); color: var(--muted); margin-top: 2px; }
 .pp-item > span:nth-child(2) { flex: 1; }
-.pp-ck { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-hi); display: grid; place-items: center; font-size: 12px; }
+.pp-ck { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-hi); display: grid; place-items: center; font-size: 0.75rem; }
 .pp-prox .pp-ck { border-color: var(--text); }
 .pp-ok { cursor: default; }
 .pp-ok b { color: var(--muted); font-weight: var(--fw-tx); text-decoration: line-through; text-decoration-color: var(--faint); }

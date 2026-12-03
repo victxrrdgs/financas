@@ -34,7 +34,7 @@ export const AJUDA = {
     dica: 'Limite não é dinheiro seu: é empréstimo. Usar mais de 30% dele já pede atenção.',
   },
   rotativo: {
-    t: 'Juros do rotativo',
+    t: 'Juros da fatura atrasada (rotativo)',
     p: 'É o juro cobrado quando você paga só parte da fatura (ou atrasa). O resto "rola" para o mês seguinte com esse juro.',
     passos: [
       'Procure na fatura: "Juros do rotativo", "Encargos rotativos" ou "Juros máximos do contrato" (em % ao mês).',
@@ -44,7 +44,7 @@ export const AJUDA = {
     dica: 'Por lei, os juros do rotativo não podem passar de 100% do valor da dívida.',
   },
   chequeEspecial: {
-    t: 'Juros do cheque especial',
+    t: 'Juros da conta no negativo (cheque especial)',
     p: 'Quando a conta fica negativa, o banco cobra juros sobre o valor que faltou.',
     passos: [
       'Procure no app do banco em Cheque especial, Limite da conta ou no contrato (em % ao mês).',
