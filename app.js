@@ -1,18 +1,18 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.7';
-import * as C from './calc.js?v=5.7';
-import * as P from './planos.js?v=5.7';
-import * as L from './lock.js?v=5.7';
-import { interpretar, marcar } from './parser.js?v=5.7';
-import { icone, vigiarEmojis } from './icons.js?v=5.7';
-import * as H from './hoje.js?v=5.7';
-import * as F from './folego.js?v=5.7';
-import * as V from './dividas.js?v=5.7';
-import * as U from './ui.js?v=5.7';
-import * as G from './grupos.js?v=5.7';
-import * as K from './caixa.js?v=5.7';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.7';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.8';
+import * as C from './calc.js?v=5.8';
+import * as P from './planos.js?v=5.8';
+import * as L from './lock.js?v=5.8';
+import { interpretar, marcar } from './parser.js?v=5.8';
+import { icone, vigiarEmojis } from './icons.js?v=5.8';
+import * as H from './hoje.js?v=5.8';
+import * as F from './folego.js?v=5.8';
+import * as V from './dividas.js?v=5.8';
+import * as U from './ui.js?v=5.8';
+import * as G from './grupos.js?v=5.8';
+import * as K from './caixa.js?v=5.8';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.8';
 
-const VERSAO = '5.7';
+const VERSAO = '5.8';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1422,8 +1422,9 @@ function telaRegras() {
   <div class="grp-acoes"><button class="btn primary" data-a="rg-nova">Nova regra</button></div>`;
 }
 
-// ----- IA (v5.3): insight do dia e "Pergunte", pelo app da Web do bot (a chave do Gemini fica no Apps Script) -----
-const IA_URL = 'https://script.google.com/macros/s/AKfycbxBw9hyAWU0R74u51aJYCu83IV-ezB6vBfy1r41PuceBeOpX7A4s_5nYs3czhmMfU1B/exec';
+// ----- IA (v5.3): insight do dia e "Pergunte", pelo porteiro e o app da Web do bot (a chave do Gemini fica no Apps Script) -----
+// Porteiro (Worker da ponte, bot/ponte.js): confere o login e o limite por minuto e repassa ao bot.
+const IA_URL = 'https://ponte-bot.victxrrdgs.workers.dev/app';
 const IA_AVISO = 'Só totais (sem nomes de lugares, pessoas ou contas) vão para o Gemini, do Google. No plano grátis o Google pode usar esses dados para melhorar o produto. Dá para desligar em Mais.';
 let iaCarregando = false;
 let iaFora = ''; // dia em que a IA não respondeu: o card some até amanhã (ou até recarregar o app)
@@ -2332,7 +2333,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.7');
+    const X = await import('./planilha.js?v=5.8');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);

@@ -239,8 +239,15 @@ function doPost(e) {
     tg('setMyCommands', { commands: [{ command: 'ajuda', description: 'Como lançar gastos' }, { command: 'contas', description: 'Seus cartões e contas' }] });
     return pagina('<h2>Conectado ✅</h2><p>Agora toque no link e depois em <b>Iniciar</b> no Telegram:</p><p><a target="_blank" style="font-size:18px" href="https://t.me/' + BOT_USER + '?start=' + codigoPareamento() + '">Abrir @' + BOT_USER + '</a></p>');
   }
-  if (e.postData && /^\{"ia"/.test(e.postData.contents || '')) return respostaIA(e.postData.contents);
-  if (e.postData && /^\{"of"/.test(e.postData.contents || '')) return rotaOpenFinance(e.postData.contents);
+  // IA e Open Finance do app: chegam pelo porteiro (Worker, bot/ponte.js) com ?k=SEGREDO e o uid já conferido.
+  // Depois do primeiro pedido pelo porteiro, o caminho direto (com token) é fechado.
+  var rotaApp = e.postData && /^\{"(ia|of)"/.exec(e.postData.contents || '');
+  if (rotaApp) {
+    var viaPorteiro = !!(e.parameter && e.parameter.k && e.parameter.k === PROPS.getProperty('SEGREDO'));
+    if (viaPorteiro && !PROPS.getProperty('PORTEIRO')) PROPS.setProperty('PORTEIRO', '1');
+    if (!viaPorteiro && PROPS.getProperty('PORTEIRO')) return json({ ok: false, erro: 'Atualize o app (recarregue a página).' });
+    return rotaApp[1] === 'ia' ? respostaIA(e.postData.contents, viaPorteiro) : rotaOpenFinance(e.postData.contents, viaPorteiro);
+  }
   if (e.parameter && e.parameter.n) { try { receberNotificacao(e); } catch (err) { console.log('notificação: ' + err.message); } return ok; }
   console.log('doPost: tem k=' + !!(e.parameter && e.parameter.k) + ' | k confere=' + (e.parameter && e.parameter.k === PROPS.getProperty('SEGREDO')));
   if (!e.parameter || e.parameter.k !== PROPS.getProperty('SEGREDO')) return ok;
@@ -400,10 +407,10 @@ function pluggySincronizar() {
   return { ok: !erros.length, novas: novas, erro: erros[0] || '' };
 }
 // "Buscar agora" do app (Perfil → Open Finance): mesmo caminho autenticado da IA; só o dono.
-function rotaOpenFinance(conteudo) {
+function rotaOpenFinance(conteudo, viaPorteiro) {
   try {
     var j = JSON.parse(conteudo);
-    if (uidDoToken(j.token) !== UID_DONO) return json({ ok: false, erro: 'Open Finance só está disponível para o dono do app.' });
+    if ((viaPorteiro ? j.uid : uidDoToken(j.token)) !== UID_DONO) return json({ ok: false, erro: 'Open Finance só está disponível para o dono do app.' });
     var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return json({ ok: false, erro: 'Já estou buscando, tente em 1 minuto.' });
     try { return json(pluggySincronizar()); } finally { lock.releaseLock(); }
   } catch (err) { console.log('of: ' + err.message); return json({ ok: false, erro: String(err.message || err).slice(0, 160) }); }
@@ -1599,7 +1606,8 @@ function resumoSemanalTodos() {
 function testarSemana() { Logger.log(resumoSemanal()); Logger.log(textoAvisos()); }
 
 // ---------------- IA (Gemini) para o app: insight do dia e "Pergunte" ----------------
-// O app manda POST (text/plain) com {"ia": "insight"|"pergunta", token, totais, pergunta}.
+// O app manda POST ao porteiro (Worker /app) com {"ia": "insight"|"pergunta", token, totais, pergunta};
+// o Worker confere o token e repassa {ia, totais, pergunta, uid} com ?k=SEGREDO.
 // O token é o ID token do Firebase (conferido no Google); a chave GEMINI_KEY fica só aqui.
 // Só totais agregados chegam aqui (sem nomes de lugares, pessoas ou contas).
 var FIREBASE_API_KEY = 'AIzaSyCBe48wnkRjWG5ScCw1pVWxFQsF1Ch_UOs'; // chave pública do app web (está no firebase-config.js)
@@ -1628,10 +1636,10 @@ function chamarGemini(sistema, texto) {
   }
   throw new Error(/^(503|429)/.test(ultimo) ? 'o Gemini está sobrecarregado agora, tente de novo em alguns minutos' : 'Gemini sem resposta (' + ultimo.slice(0, 60) + ')');
 }
-function respostaIA(conteudo) {
+function respostaIA(conteudo, viaPorteiro) {
   try {
     var j = JSON.parse(conteudo);
-    var uid = uidDoToken(j.token);
+    var uid = viaPorteiro ? j.uid : uidDoToken(j.token);
     if (!uid) return json({ ok: false, erro: 'Entre de novo no app (login expirado).' });
     var cache = CacheService.getScriptCache();
     var ck = 'ia' + uid + hojeSP(0);
