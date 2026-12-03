@@ -66,3 +66,27 @@ Funções de teste: `testarAcesso()`, `diagnostico()`, `testarOCR()`, `testarCon
 - O bot interpreta (`lerNotificacao`) e pergunta antes de lançar. Notificações que não são transação (fatura, limite, estorno…) são ignoradas; repetidas, também.
 - "Mudar categoria" ensina o bot: a categoria passa a valer para aquele estabelecimento.
 - Depois de mudar `doPost`, publicar uma versão nova da implantação: `clasp deploy -i <id da implantação> -d "..."`.
+
+## Backup diário no Drive (03/12)
+- `backupDrive()` roda sozinho uma vez por dia entre 3h e 6h (pelo acionador que já existe, `tarefasDoBot`/`poll`; marca `BACKUP_DIA`).
+- Grava `financas-AAAA-MM-DD.json` na pasta **Minhas Finanças - backups** (id em `BACKUP_PASTA_ID`) com todas as coleções de `usuarios/{UID_DONO}`, no formato do Firestore (`colecoes.{colecao}.{docId} = fields`). Arquivos com mais de 30 dias vão para a lixeira.
+- Escopo `drive.file`: o script só vê o que ele criou (por isso uma pasta própria, separada de "Minhas Finanças - backup").
+- Testar na hora: rodar `testarBackup` no editor.
+
+### Restaurar (manual, não fica no script)
+Cole no editor do Apps Script, troque o nome do arquivo e as coleções, rode e depois apague a função.
+Regrava cada documento por cima (PATCH); não apaga documentos que não estão no backup.
+```js
+function restaurarBackup() {
+  var NOME = 'financas-2026-12-03.json';      // arquivo da pasta de backups
+  var SO = ['contas', 'entradas'];             // coleções a restaurar ([] = todas)
+  var f = Drive.Files.list({ q: "'" + pastaBackup() + "' in parents and name = '" + NOME + "' and trashed = false", fields: 'files(id)' }).files[0];
+  var dados = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getContentText());
+  UID = dados.uid;
+  Object.keys(dados.colecoes).forEach(function (col) {
+    if (SO.length && SO.indexOf(col) < 0) return;
+    Object.keys(dados.colecoes[col]).forEach(function (id) { fsReq('patch', col + '/' + id, { fields: dados.colecoes[col][id] }); });
+    Logger.log(col + ': ' + Object.keys(dados.colecoes[col]).length);
+  });
+}
+```

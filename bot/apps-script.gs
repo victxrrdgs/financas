@@ -518,7 +518,66 @@ function tarefas_() {
     PROPS.setProperty('OF_DIA', hojeSP(0));
     try { pluggySincronizar(); } catch (e) { console.log('open finance: ' + e.message); }
   }
+  // Backup diário no Drive, de madrugada (3h–6h), pelo mesmo acionador.
+  var hora = Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'));
+  if (hora >= 3 && hora < 6 && PROPS.getProperty('BACKUP_DIA') !== hojeSP(0)) {
+    PROPS.setProperty('BACKUP_DIA', hojeSP(0));
+    try { backupDrive(); } catch (e) { console.log('backup: ' + e.message); }
+  }
 }
+
+// ---------------- Backup no Drive ----------------
+// Um JSON por dia em "Minhas Finanças - backups" com todas as coleções de usuarios/{UID_DONO}, no formato
+// do Firestore (campos tipados), e apaga os com mais de 30 dias. Usa o serviço avançado Drive (escopo drive.file:
+// o script só enxerga os arquivos que ele mesmo criou). Restaurar: ver bot/LEIA-ME.md.
+var BACKUP_PASTA = 'Minhas Finanças - backups';
+function pastaBackup() {
+  var id = PROPS.getProperty('BACKUP_PASTA_ID');
+  if (id) { try { var f = Drive.Files.get(id, { fields: 'id,trashed' }); if (!f.trashed) return id; } catch (e) { } }
+  id = Drive.Files.create({ name: BACKUP_PASTA, mimeType: 'application/vnd.google-apps.folder' }).id;
+  PROPS.setProperty('BACKUP_PASTA_ID', id);
+  return id;
+}
+function colecoesDoDono() {
+  var url = 'https://firestore.googleapis.com/v1/projects/' + PROJETO + '/databases/(default)/documents/usuarios/' + UID_DONO + ':listCollectionIds';
+  var ids = [], token = '';
+  do {
+    var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ pageSize: 100, pageToken: token || undefined }), muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': PROJETO } });
+    if (r.getResponseCode() >= 300) throw new Error('listCollectionIds ' + r.getResponseCode());
+    var j = JSON.parse(r.getContentText() || '{}');
+    ids = ids.concat(j.collectionIds || []);
+    token = j.nextPageToken;
+  } while (token);
+  return ids;
+}
+function backupDrive() {
+  var antes = UID; UID = UID_DONO;
+  try {
+    var dados = { projeto: PROJETO, uid: UID_DONO, em: new Date().toISOString(), colecoes: {} }, total = 0;
+    colecoesDoDono().forEach(function (col) {
+      var docs = {}, token = '';
+      do {
+        var j = fsReq('get', col + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        (j.documents || []).forEach(function (d) { docs[d.name.split('/').pop()] = d.fields || {}; total++; });
+        token = j.nextPageToken;
+      } while (token);
+      dados.colecoes[col] = docs;
+    });
+    var pasta = pastaBackup(), nome = 'financas-' + hojeSP(0) + '.json';
+    var velhos = Drive.Files.list({ q: "'" + pasta + "' in parents and trashed = false and name = '" + nome + "'", fields: 'files(id)' }).files || [];
+    var blob = Utilities.newBlob(JSON.stringify(dados), 'application/json', nome);
+    if (velhos.length) Drive.Files.update({}, velhos[0].id, blob);
+    else Drive.Files.create({ name: nome, parents: [pasta], mimeType: 'application/json' }, blob);
+    // Retenção: 30 dias.
+    var limite = new Date(Date.now() - 30 * 86400000).toISOString();
+    (Drive.Files.list({ q: "'" + pasta + "' in parents and trashed = false and createdTime < '" + limite + "'", fields: 'files(id,name)' }).files || [])
+      .forEach(function (f) { Drive.Files.update({ trashed: true }, f.id); });
+    console.log('backup: ' + nome + ' com ' + total + ' documentos em ' + Object.keys(dados.colecoes).length + ' coleções');
+    return { nome: nome, documentos: total };
+  } finally { UID = antes; }
+}
+// Rode no editor para testar o backup na hora.
+function testarBackup() { Logger.log(JSON.stringify(backupDrive())); }
 function tarefasDoBot() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try { tarefas_(); } finally { lock.releaseLock(); }
