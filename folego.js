@@ -1,6 +1,6 @@
 // "Quantos meses eu aguento" (v4.2): saldo mês a mês até o dinheiro acabar.
 // Funções puras: recebem os dados e devolvem objetos; o HTML fica no app.js.
-import * as C from './calc.js?v=5.16';
+import * as C from './calc.js?v=5.17';
 
 export const HORIZONTE = 12;
 const SEGURO = /seguro[\s-]*desemprego/i;

@@ -1,20 +1,21 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.16';
-import * as C from './calc.js?v=5.16';
-import * as P from './planos.js?v=5.16';
-import * as L from './lock.js?v=5.16';
-import { interpretar, marcar } from './parser.js?v=5.16';
-import { icone, vigiarEmojis } from './icons.js?v=5.16';
-import * as H from './hoje.js?v=5.16';
-import * as F from './folego.js?v=5.16';
-import * as V from './dividas.js?v=5.16';
-import * as U from './ui.js?v=5.16';
-import * as G from './grupos.js?v=5.16';
-import * as K from './caixa.js?v=5.16';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.16';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.16';
-import * as A from './ajuda.js?v=5.16';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.17';
+import * as C from './calc.js?v=5.17';
+import * as P from './planos.js?v=5.17';
+import * as L from './lock.js?v=5.17';
+import { interpretar, marcar } from './parser.js?v=5.17';
+import { icone, vigiarEmojis } from './icons.js?v=5.17';
+import * as H from './hoje.js?v=5.17';
+import * as F from './folego.js?v=5.17';
+import * as V from './dividas.js?v=5.17';
+import * as U from './ui.js?v=5.17';
+import * as G from './grupos.js?v=5.17';
+import * as K from './caixa.js?v=5.17';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.17';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.17';
+import * as A from './ajuda.js?v=5.17';
+import * as CX from './caixinhas.js?v=5.17';
 
-const VERSAO = '5.16';
+const VERSAO = '5.17';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -88,6 +89,8 @@ function vigiarGravacoes() {
 }
 
 const carteira = (id) => D.carteiras.find((c) => c.id === id);
+// Nome de conta ou de caixinha (transferências para caixinha usam 'cx:{id}').
+const nomeConta = (id) => (CX.ehCaixinha(id) ? `Caixinha ${D.metas.find((m) => m.id === CX.idCaixinha(id))?.nome || ''}`.trim() : carteira(id)?.nome || '?');
 function carteiraPadrao() {
   const bancos = C.contasBancarias(D);
   const ult = localStorage.getItem('fin-ultima-carteira');
@@ -679,7 +682,7 @@ function abrirFechamento() {
   const sugerido = (o) => Math.ceil(o.gasto / 50) * 50;
   abrirModal(`Fechar ${nome}`, `
     <p class="fech-frase">Em ${nome} entrou <b>${fmt(r.entrou)}</b>, você pagou <b>${fmt(r.pago)}</b> e ${r.sobra >= 0 ? `sobrou <b class="pos">${fmt(r.sobra)}</b>` : `faltou <b class="neg">${fmt(-r.sobra)}</b>`}.</p>
-    ${sobra > 0 && metas.length ? `<div class="sec-h" style="margin:18px 0 8px"><h3>Guardar a sobra numa meta</h3></div>
+    ${sobra > 0 && metas.length ? `<div class="sec-h" style="margin:18px 0 8px"><h3>Guardar a sobra numa caixinha</h3></div>
       <div class="list g">${metas.map((x) => { const v = Math.min(sobra, C.r2(Number(x.alvo) - Number(x.guardado || 0))); return `<div class="pend"><div class="info"><div class="t">${esc(x.nome)}</div><div class="m">${fmt(x.guardado || 0)} de ${fmt(x.alvo)}</div></div><button class="pg" data-a="fech-guardar" data-id="${x.id}" data-v="${v}">Guardar ${fmt(v)}</button></div>`; }).join('')}</div>` : ''}
     ${estouros.length ? `<div class="sec-h" style="margin:18px 0 8px"><h3>Orçamentos que estouraram</h3></div>
       <div class="list g">${estouros.map((o) => `<div class="pend"><div class="info"><div class="t">${esc(o.categoria)}</div><div class="m">gastou ${fmt(o.gasto)} de ${fmt(o.limite)}</div></div><button class="pg" data-a="fech-orc" data-id="${o.id}" data-v="${sugerido(o)}">Ajustar para ${fmt(sugerido(o))}</button></div>`).join('')}</div>` : ''}
@@ -799,7 +802,7 @@ function telaLanc() {
     if (tr.length) {
       corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3></div><div class="list g">${tr.map((t) => `<div class="row">
         <div class="ic" style="--c:#60a5fa">🔁</div>
-        <div class="info" data-a="editar-transf" data-id="${t.id}"><div class="t">${esc(carteira(t.de)?.nome || '?')} → ${esc(carteira(t.para)?.nome || '?')}</div><div class="m">${C.dataBR(t.data)}</div></div>
+        <div class="info" ${t.metaId ? `data-a="editar-meta" data-id="${t.metaId}"` : `data-a="editar-transf" data-id="${t.id}"`}><div class="t">${esc(nomeConta(t.de))} → ${esc(nomeConta(t.para))}</div><div class="m">${C.dataBR(t.data)}</div></div>
         <div class="v">${fmt(t.valor)}</div></div>`).join('')}</div></div>`;
     }
   } else if (sub === 'comissoes') {
@@ -1078,7 +1081,7 @@ function telaPlanejar() {
     <button class="card g pl-card" data-a="pl-orc"><span class="pl-h"><span>Orçamentos</span></span>
       <span class="pl-num">${orc.length ? `${perto} de ${orc.length}` : '—'}</span><span class="pl-nota ${perto ? 'warn' : ''}">${orc.length ? (perto ? 'perto do limite' : 'tudo dentro') : 'nenhum ainda'}</span></button>
   </div>
-  ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Metas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
+  ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Caixinhas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
 
   <div class="sec" id="pl-orcamentos">
     <div class="sec-h"><h3>Orçamentos de ${C.nomeMes(ym).toLowerCase()}</h3><button data-a="novo-orcamento">+ Novo</button></div>
@@ -1095,22 +1098,17 @@ function telaPlanejar() {
   </div>
 
   <div class="sec">
-    <div class="sec-h"><h3>Metas</h3><button data-a="nova-meta">+ Nova</button></div>
+    <div class="sec-h"><h3>Caixinhas</h3><button data-a="nova-meta">+ Nova</button></div>
     ${D.metas.length ? D.metas.map((m) => {
-      const pct = m.alvo > 0 ? Math.round((m.guardado / m.alvo) * 100) : 0;
-      let ritmo = '';
-      if (m.prazo && m.guardado < m.alvo) {
-        const [pa, pm] = m.prazo.split('-').map(Number); const [ha, hm] = h.split('-').map(Number);
-        const meses = Math.max(1, (pa - ha) * 12 + (pm - hm));
-        ritmo = ` · ${fmt((m.alvo - m.guardado) / meses)}/mês até ${C.nomeMes(m.prazo, true).toLowerCase()}/${m.prazo.slice(2, 4)}`;
-      }
+      const pct = CX.pct(m);
+      const ritmo = cxRitmo(m, h) ? ` · ${cxRitmo(m, h)}` : '';
       return `<button class="meta g" data-a="editar-meta" data-id="${m.id}">
         ${anel(pct, m.cor || '#c6f432', esc(m.emoji || '🎯'))}
         <div class="info"><div class="t">${esc(m.nome)}</div>
         <div class="v">${fmt(m.guardado)} <span class="t-r" style="color:var(--faint)">de ${fmt(m.alvo)}</span></div>
-        <div class="m">${pct >= 100 ? '🎉 Meta atingida!' : `${pct}%${ritmo}`}</div></div>
+        <div class="m">${pct >= 100 ? '🎉 Chegou lá!' : `${pct}%${ritmo}`}</div></div>
       </button>`;
-    }).join('') : `<div class="vazio g"><span class="big">🏝️</span>Crie metas como viagem ou reserva de emergência.${vazioBtn('Criar meta', 'nova-meta')}</div>`}
+    }).join('') : `<div class="vazio g"><span class="big">🏝️</span>Crie caixinhas para viagem, reserva de emergência ou o que quiser. O que você guarda nelas sai do "pode gastar".${vazioBtn('Criar caixinha', 'nova-meta')}</div>`}
   </div>
 
   <div class="sec">
@@ -2117,48 +2115,71 @@ function formOrcamento(o) {
   ligarExcluir(() => store.remover('orcamentos', o.id));
 }
 
+// "guarde R$ X/mês até nov/27" (vazio sem prazo ou já atingida).
+function cxRitmo(m, h = C.ymAtual()) {
+  const v = CX.porMes(m, h);
+  return v ? `guarde ${fmt(v)}/mês até ${C.nomeMes(m.prazo, true).toLowerCase()}/${m.prazo.slice(2, 4)}` : '';
+}
+// Guarda (sinal 1) ou retira (-1) numa caixinha; com conta, vira transferência e sai/volta do saldo.
+function cxMover(m, v, sinal, carteiraId) {
+  const mv = CX.movimento(m, v, sinal, carteiraId, C.hojeISO());
+  if (!mv) return null;
+  if (mv.transf) store.adicionar('transferencias', mv.transf);
+  store.atualizar('metas', m.id, { guardado: mv.guardado });
+  if (carteiraId) try { localStorage.setItem('fin-cx-conta', carteiraId); } catch (e) { /* sem armazenamento */ }
+  return mv;
+}
+
 function formMeta(m) {
   const novo = !m;
   m = m || { nome: '', emoji: '🎯', alvo: null, guardado: 0, prazo: '', cor: '#c6f432' };
   const emojis = ['🎯', '🏝️', '🚗', '🏠', '🛟', '🎓', '💍', '📱', '✈️', '🐶'];
   const pct = m.alvo > 0 ? Math.round((m.guardado / m.alvo) * 100) : 0;
-  abrirModal(novo ? 'Nova meta' : m.nome, `
+  const bancos = C.contasBancarias(D);
+  const ultCx = localStorage.getItem('fin-cx-conta');
+  const contaSel = (bancos.find((b) => b.id === ultCx) || bancos.find((b) => b.id === carteiraPadrao()) || {}).id;
+  abrirModal(novo ? 'Nova caixinha' : m.nome, `
     ${novo ? '' : `<div style="display:flex;align-items:center;gap:16px;margin:6px 0 4px">${anel(pct, m.cor, esc(m.emoji))}
-      <div><div class="val t-t">${fmt(m.guardado)}</div><div class="sub" style="color:var(--muted)">de ${fmt(m.alvo)} · ${pct}%</div></div></div>
-      <form id="fm"><label>Movimentar</label><input name="mov" inputmode="decimal" placeholder="R$ 0,00">
+      <div><div class="val t-t">${fmt(m.guardado)}</div><div class="sub" style="color:var(--muted)">de ${fmt(m.alvo)} · ${pct}%${cxRitmo(m) ? `<br>${cxRitmo(m).replace(/^g/, 'G')}` : ''}</div></div></div>
+      <form id="fm"><label>Guardar ou retirar</label><input name="mov" inputmode="decimal" placeholder="R$ 0,00">
+      <label>Conta</label><select name="conta">${bancos.map((b) => `<option value="${b.id}" ${b.id === contaSel ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}<option value="">Não mexer no saldo</option></select>
       <div class="acoes" style="margin-top:10px"><button type="button" class="btn" data-mov="-1">− Retirar</button><button type="button" class="btn primary" data-mov="1">+ Guardar</button></div></form>
-      <div class="lbl-f" style="margin-top:22px;color:var(--text)">Editar meta</div>`}
+      <div class="lbl-f" style="margin-top:22px;color:var(--text)">Editar caixinha</div>`}
     <form id="f">
       <label>Ícone</label>
       <div class="seg" style="flex-wrap:wrap">${emojis.map((e) => `<label style="flex:0 0 calc(20% - 4px)"><input type="radio" name="emoji" value="${e}" ${m.emoji === e ? 'checked' : ''}>${e}</label>`).join('')}</div>
       <label>Nome</label><input name="nome" required maxlength="40" placeholder="Ex.: Viagem, Reserva de emergência" value="${esc(m.nome)}">
       <div class="linha">
-        <div><label>Valor da meta</label><input name="alvo" required inputmode="decimal" placeholder="0,00" value="${m.alvo ? Number(m.alvo).toFixed(2).replace('.', ',') : ''}"></div>
+        <div><label>Quanto quer juntar</label><input name="alvo" required inputmode="decimal" placeholder="0,00" value="${m.alvo ? Number(m.alvo).toFixed(2).replace('.', ',') : ''}"></div>
         <div><label>Prazo (opcional)</label><input name="prazo" type="month" value="${m.prazo || ''}"></div>
       </div>
-      ${novo ? '<label>Já guardado</label><input name="guardado" inputmode="decimal" placeholder="0,00">' : ''}
+      ${novo ? '<label>Já guardado (fora das contas do app)</label><input name="guardado" inputmode="decimal" placeholder="0,00"><div class="aviso">Depois, use Guardar para tirar dinheiro de uma conta: ele sai do saldo e do "pode gastar".</div>' : ''}
       ${botoes(!novo)}
     </form>`);
   $('#f').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target);
     const alvo = C.parseValor(f.get('alvo'));
-    if (!(alvo > 0)) { erroCampo(ev.target.alvo, f.get('alvo') ? MSG_VALOR : 'Informe o valor da meta'); return; }
+    if (!(alvo > 0)) { erroCampo(ev.target.alvo, f.get('alvo') ? MSG_VALOR : 'Informe quanto quer juntar'); return; }
     const cor = ['#c6f432', '#ff7a45', '#a78bfa', '#22d3ee', '#f472b6'][D.metas.length % 5];
     const dados = { nome: f.get('nome').trim(), emoji: f.get('emoji') || '🎯', alvo, prazo: f.get('prazo') || '' };
     if (novo) store.adicionar('metas', { ...dados, cor, guardado: C.parseValor(f.get('guardado')) || 0 });
     else store.atualizar('metas', m.id, dados);
-    fecharModal(); toast('Meta salva');
+    fecharModal(); toast('Caixinha salva');
   });
   $$('#modal-corpo [data-mov]').forEach((b) => b.addEventListener('click', () => {
     const v = C.parseValor($('#fm [name=mov]').value);
     if (!(v > 0)) { erroCampo($('#fm [name=mov]'), 'Informe quanto guardar ou tirar'); return; }
-    const novoV = C.r2(Math.max(0, (Number(m.guardado) || 0) + v * Number(b.dataset.mov)));
-    store.atualizar('metas', m.id, { guardado: novoV });
+    const sinal = Number(b.dataset.mov);
+    const conta = $('#fm [name=conta]')?.value || null;
+    const mv = cxMover(m, v, sinal, conta);
+    if (!mv) { erroCampo($('#fm [name=mov]'), 'Não há nada guardado para retirar'); return; }
     fecharModal();
-    toast(novoV >= m.alvo && b.dataset.mov === '1' ? `🎉 Meta "${m.nome}" atingida!` : b.dataset.mov === '1' ? `Guardado ${fmt(v)}` : `Retirado ${fmt(v)}`);
+    const onde = conta ? ` ${sinal > 0 ? 'de' : 'para'} ${carteira(conta)?.nome || 'a conta'}` : '';
+    toast(mv.guardado >= m.alvo && sinal > 0 ? `🎉 Caixinha "${m.nome}" completa!` : sinal > 0 ? `Guardado ${fmt(mv.valor)}${onde}` : `Retirado ${fmt(mv.valor)}${onde}`);
   }));
-  ligarExcluir(() => store.remover('metas', m.id));
+  // Apagar a caixinha devolve às contas o que entrou por elas (as transferências ligadas somem junto).
+  ligarExcluir(() => { D.transferencias.filter((t) => t.metaId === m.id).forEach((t) => store.remover('transferencias', t.id)); store.remover('metas', m.id); });
 }
 
 function gerenciarRecorrencias() {
@@ -2495,8 +2516,8 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.16');
-    const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
+    const X = await import('./planilha.js?v=5.17');
+    const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
   } catch (e) {
@@ -4220,8 +4241,8 @@ const ACOES = {
   fechamento: () => abrirFechamento(),
   'fech-guardar': (id, el) => {
     const x = D.metas.find((m) => m.id === id); if (!x) return;
-    const v = Number(el.dataset.v); store.atualizar('metas', id, { guardado: C.r2(Number(x.guardado || 0) + v) });
-    el.disabled = true; el.textContent = 'Guardado'; toast(`${fmt(v)} guardado em ${x.nome}`);
+    const mv = cxMover(x, Number(el.dataset.v), 1, carteiraPadrao()); if (!mv) return;
+    el.disabled = true; el.textContent = 'Guardado'; toast(`${fmt(mv.valor)} guardado em ${x.nome}`);
   },
   'fech-orc': (id, el) => {
     store.atualizar('orcamentos', id, { limite: Number(el.dataset.v) });
