@@ -290,3 +290,38 @@ export function recorrenciasFaltando(gastos, ateYm) {
   });
   return out;
 }
+
+// Pagamento de um gasto específico (ex.: o celular pago em parcelas): o acerto leva gastoId.
+// devidoNoGasto: quanto `de` deve a `para` só por este gasto (a parte de `de` na proporção do que `para` pagou).
+export function devidoNoGasto(g, de, para) {
+  const pag = g.pagadores || {}; const tot = Object.values(pag).reduce((t, v) => t + cent(v), 0);
+  if (!tot || de === para) return 0;
+  return real(Math.round((cent((g.partes || {})[de]) * cent(pag[para])) / tot));
+}
+// Pagamentos ligados a cada gasto, de `de` para `para`: { gastoId: { pago, lista: [acertos por data] } }.
+export function pagamentosPorGasto(acertos, de, para) {
+  const out = {};
+  acertos.filter((a) => a.gastoId && a.de === de && a.para === para).sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.em || 0) - (b.em || 0)).forEach((a) => {
+    const x = out[a.gastoId] = out[a.gastoId] || { pago: 0, lista: [] };
+    x.pago = real(cent(x.pago) + cent(a.valor)); x.lista.push(a);
+  });
+  return out;
+}
+
+// Quanto falta em cada gasto que `de` deve a `para`. Primeiro descontam os pagamentos ligados ao gasto; depois o resto
+// (pagamentos do saldo geral + o que `para` deve a `de` nos outros gastos − o que `para` já pagou a `de`) abate os mais
+// antigos primeiro. Assim a soma do que falta bate com a dívida entre os dois.
+// Devolve [{ gasto, devido, pago (ligado), falta }] dos gastos com dívida, do mais antigo para o mais novo.
+export function emAbertoPorGasto(gastos, acertos, de, para) {
+  const ligados = pagamentosPorGasto(acertos, de, para);
+  const linhas = gastos.map((g) => {
+    const devido = devidoNoGasto(g, de, para); const pago = (ligados[g.id] || {}).pago || 0;
+    return { gasto: g, devido, pago, falta: Math.max(0, cent(devido) - cent(pago)) };
+  }).filter((x) => x.devido > 0).sort((a, b) => (a.gasto.data || '').localeCompare(b.gasto.data || '') || String(a.gasto.id).localeCompare(String(b.gasto.id)));
+  const soma = (l) => l.reduce((t, a) => t + cent(a.valor), 0);
+  const geral = soma(acertos.filter((a) => a.de === de && a.para === para && !a.gastoId));
+  const volta = gastos.reduce((t, g) => t + cent(devidoNoGasto(g, para, de)), 0) - soma(acertos.filter((a) => a.de === para && a.para === de));
+  let pool = geral + Math.max(0, volta);
+  linhas.forEach((x) => { const c = Math.min(pool, x.falta); x.falta -= c; pool -= c; });
+  return linhas.map((x) => ({ ...x, falta: real(x.falta) }));
+}

@@ -1294,3 +1294,12 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .grp-item1 input[data-itv] { width: 110px; flex: none; text-align: right; }
 .grp-item .chips { margin-top: 8px; }
 #g-it-mais { width: 100%; margin-top: 8px; }
+/* Pagamento por gasto: progresso e histórico */
+.grp-prog { margin-top: 6px; }
+.grp-prog1 { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--text-2); }
+.grp-prog .barra { margin-top: 6px; height: 6px; }
+.grp-hist { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.grp-hist div { display: flex; justify-content: space-between; font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--muted); }
+.grp-hist b { font-weight: 400; color: var(--text-2); }
+.grp-pag { background: var(--surface); border-radius: var(--r); padding: 14px 16px; margin: 4px 0 12px; }
+.grp-pag .btn { width: 100%; margin-top: 12px; }

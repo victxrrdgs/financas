@@ -142,3 +142,38 @@ test('grupos: recorrência no grupo gera os meses que faltam, sem repetir', () =
   assert.equal(f[0][1].repete, undefined);
   assert.deepEqual(G.recorrenciasFaltando([{ ...base, ateYm: '2026-11' }], '2027-02').map(([id]) => id), ['alug_2026-11']); // parou em novembro
 });
+
+test('grupos: pagamento por gasto (celular em parcelas)', () => {
+  const cel = { id: 'cel', valor: 1200, pagadores: { rafa: 1200 }, partes: { eu: 1200 } };
+  const jantar = { id: 'j', valor: 100, pagadores: { rafa: 60, eu: 40 }, partes: { eu: 50, rafa: 50 } };
+  assert.equal(G.devidoNoGasto(cel, 'eu', 'rafa'), 1200);
+  assert.equal(G.devidoNoGasto(jantar, 'eu', 'rafa'), 30);   // minha parte 50 × 60% que ela pagou
+  const acs = [
+    { de: 'eu', para: 'rafa', valor: 200, gastoId: 'cel', data: '2026-12-05' },
+    { de: 'eu', para: 'rafa', valor: 50, data: '2026-12-06' },                 // saldo geral
+    { de: 'eu', para: 'rafa', valor: 200, gastoId: 'cel', data: '2027-01-05' },
+  ];
+  const p = G.pagamentosPorGasto(acs, 'eu', 'rafa');
+  assert.equal(p.cel.pago, 400);
+  assert.equal(p.cel.lista.length, 2);
+  assert.equal(p.j, undefined);
+  // O saldo geral conta todos os acertos, ligados ou não.
+  assert.equal(G.saldos([cel], acs, ['eu', 'rafa']).eu, -750);
+});
+
+test('grupos: o que falta por gasto abate os mais antigos com o saldo geral', () => {
+  const gastos = [
+    { id: 'uber', data: '2026-11-20', pagadores: { rafa: 30 }, partes: { eu: 15, rafa: 15 } },
+    { id: 'pizza', data: '2026-12-01', pagadores: { rafa: 80 }, partes: { eu: 40, rafa: 40 } },
+    { id: 'merc', data: '2026-12-02', pagadores: { eu: 100 }, partes: { eu: 70, rafa: 30 } },   // ela me deve 30
+    { id: 'cel', data: '2026-12-01', pagadores: { rafa: 1200 }, partes: { eu: 1200 } },
+  ];
+  const acertos = [{ de: 'eu', para: 'rafa', valor: 15 }, { de: 'eu', para: 'rafa', valor: 200, gastoId: 'cel' }];
+  const l = G.emAbertoPorGasto(gastos, acertos, 'eu', 'rafa');
+  const f = Object.fromEntries(l.map((x) => [x.gasto.id, x.falta]));
+  assert.equal(f.uber, 0);        // pago com os 15 do saldo geral
+  assert.equal(f.cel + f.pizza, 1010);
+  // A soma do que falta = a dívida entre os dois (porPar).
+  const dev = G.porPar(gastos, acertos).find((x) => x.de === 'eu' && x.para === 'rafa').valor;
+  assert.equal(Math.round(l.reduce((t, x) => t + x.falta, 0) * 100) / 100, dev);
+});
