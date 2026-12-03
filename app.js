@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.25';
-import * as C from './calc.js?v=5.25';
-import * as P from './planos.js?v=5.25';
-import * as L from './lock.js?v=5.25';
-import { interpretar, marcar } from './parser.js?v=5.25';
-import { icone, vigiarEmojis } from './icons.js?v=5.25';
-import * as H from './hoje.js?v=5.25';
-import * as F from './folego.js?v=5.25';
-import * as V from './dividas.js?v=5.25';
-import * as U from './ui.js?v=5.25';
-import * as G from './grupos.js?v=5.25';
-import * as K from './caixa.js?v=5.25';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.25';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.25';
-import * as A from './ajuda.js?v=5.25';
-import * as CX from './caixinhas.js?v=5.25';
-import * as FE from './fechamento.js?v=5.25';
-import * as AS from './assinaturas.js?v=5.25';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.25.1';
+import * as C from './calc.js?v=5.25.1';
+import * as P from './planos.js?v=5.25.1';
+import * as L from './lock.js?v=5.25.1';
+import { interpretar, marcar } from './parser.js?v=5.25.1';
+import { icone, vigiarEmojis } from './icons.js?v=5.25.1';
+import * as H from './hoje.js?v=5.25.1';
+import * as F from './folego.js?v=5.25.1';
+import * as V from './dividas.js?v=5.25.1';
+import * as U from './ui.js?v=5.25.1';
+import * as G from './grupos.js?v=5.25.1';
+import * as K from './caixa.js?v=5.25.1';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.25.1';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.25.1';
+import * as A from './ajuda.js?v=5.25.1';
+import * as CX from './caixinhas.js?v=5.25.1';
+import * as FE from './fechamento.js?v=5.25.1';
+import * as AS from './assinaturas.js?v=5.25.1';
 
-const VERSAO = '5.25';
+const VERSAO = '5.25.1';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2682,7 +2682,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.25');
+    const X = await import('./planilha.js?v=5.25.1');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4124,7 +4124,7 @@ function telaGrupo() {
   const pessoas = Object.entries(i.sal).sort((a, b) => b[1] - a[1]).map(([u, v]) => `<div class="grp-p"><span>${esc(nomeEm(g, u))}${g.membros.includes(u) ? '' : g.convidados && g.convidados[u] ? ' <small>(sem conta)</small>' : ' <small>(saiu)</small>'}${g.pix && g.pix[u] ? ' <small>· Pix</small>' : ''}</span><b class="${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmt(Math.abs(v))}</b></div>`).join('');
   const transf = i.transf.map((t, k) => `<div class="grp-t rise" style="--d:${k * 60}ms">
     <div class="grp-t1"><span>${esc(nomeEm(g, t.de))} <i>→</i> ${esc(nomeEm(g, t.para))}</span><b>${fmt(t.valor)}</b></div>
-    <div class="grp-t2">${t.de === eu ? `<button class="pg branco" data-a="grp-pix" data-id="${k}">Pagar com Pix →</button>` : t.para === eu ? `<button class="pg branco" data-a="grp-cobrar" data-id="${k}">Cobrar →</button>` : ''}<button class="pg" data-a="grp-acertar" data-id="${k}">Acertado</button></div></div>`).join('');
+    <div class="grp-t2">${t.de === eu ? `<button class="pg branco" data-a="grp-pix" data-id="${k}">Pagar com Pix →</button>` : t.para === eu ? `<button class="pg branco" data-a="grp-cobrar" data-id="${k}">Cobrar →</button>` : ''}<button class="pg" data-a="grp-parcial" data-id="${k}">${t.de === eu ? 'Paguei uma parte' : t.para === eu ? 'Recebi uma parte' : 'Pagou uma parte'}</button><button class="pg" data-a="grp-acertar" data-id="${k}">Acertado</button></div></div>`).join('');
   const gastos = [...i.gastos].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criadoEm || 0) - (a.criadoEm || 0));
   const lin = (s) => {
     const quem = Object.keys(s.pagadores || {}).map((u) => nomeEm(g, u)).join(' e ');
@@ -4470,13 +4470,14 @@ async function compartilhar(titulo, texto) {
 // Acerto com valor editável (D4): dá para registrar só uma parte (ex.: pagou 100 dos 247,50).
 function acertarParcial(t) {
   const g = grupo(); if (!g || !t) return;
-  abrirModal('Registrar acerto', `<form id="f">
-    <p class="fech-frase">${esc(nomeEm(g, t.de))} → ${esc(nomeEm(g, t.para))}: falta <b>${fmt(t.valor)}</b>.</p>
-    ${campoValor(t.valor, 'Quanto foi pago')}
+  const eu = usuario.uid;
+  abrirModal(t.de === eu ? 'Paguei uma parte' : t.para === eu ? 'Recebi uma parte' : 'Pagou uma parte', `<form id="f">
+    <p class="fech-frase">${t.de === eu ? `Você deve <b>${fmt(t.valor)}</b> a ${esc(nomeEm(g, t.para))}.` : t.para === eu ? `${esc(nomeEm(g, t.de))} te deve <b>${fmt(t.valor)}</b>.` : `${esc(nomeEm(g, t.de))} deve <b>${fmt(t.valor)}</b> a ${esc(nomeEm(g, t.para))}.`} Quanto foi pago agora?</p>
+    ${campoValor(null, 'Valor pago')}
     <div class="aviso" id="ac-prev"></div>
     <div class="acoes"><button type="button" class="btn" data-a="fechar-modal">Cancelar</button><button class="btn primary">Registrar</button></div></form>`);
   const form = $('#f');
-  const at = () => { const v = C.parseValor(form.valor.value) || 0; $('#ac-prev').innerHTML = !(v > 0) ? 'Informe o valor.' : v > t.valor + 0.005 ? `<span class="neg">Maior que o que falta (${fmt(t.valor)}).</span>` : v < t.valor - 0.005 ? `Acerto parcial: ainda vão faltar <b>${fmt(C.r2(t.valor - v))}</b>.` : 'Acerta tudo entre os dois.'; };
+  const at = () => { const v = C.parseValor(form.valor.value) || 0; $('#ac-prev').innerHTML = !(v > 0) ? 'Informe o valor.' : v > t.valor + 0.005 ? `<span class="neg">Maior que o que falta (${fmt(t.valor)}).</span>` : v < t.valor - 0.005 ? `Depois disso ainda faltam <b>${fmt(C.r2(t.valor - v))}</b>.` : 'Esse valor quita tudo (é o mesmo que tocar em Acertado).'; };
   form.addEventListener('input', at); at();
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -4639,7 +4640,8 @@ const ACOES = {
     compartilhar('Pix', `Oi, ${nomeEm(g, t.de)}! Do grupo "${g.nome}", ficou ${brl.format(t.valor)} para mim.${cod ? ` Pix copia e cola:\n${cod}` : ''}`);
     if (!chave) toast('Cadastre sua chave Pix no grupo para mandar o código junto');
   },
-  'grp-acertar': (k) => acertarParcial(grpInfo(grupo()).transf[Number(k)]),
+  'grp-acertar': (k) => registrarAcerto(grpInfo(grupo()).transf[Number(k)]),
+  'grp-parcial': (k) => acertarParcial(grpInfo(grupo()).transf[Number(k)]),
   'grp-acertar-t': () => { fecharModal(); registrarAcerto(grpPendente); grpPendente = null; },
   'grp-copiar': () => { navigator.clipboard?.writeText(grpCodigo).then(() => toast('Código Pix copiado ✓'), () => toast('Não consegui copiar')); },
   'grp-desacertar': (id) => {

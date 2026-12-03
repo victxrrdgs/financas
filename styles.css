@@ -1052,7 +1052,7 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 .grp-t1 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: var(--fs-tx); font-weight: var(--fw-tx); }
 .grp-t1 i { font-style: normal; color: var(--muted); padding: 0 4px; }
 .grp-t1 b { font-weight: var(--fw-st); font-size: var(--fs-st); letter-spacing: -.03em; white-space: nowrap; }
-.grp-t2 { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.grp-t2 { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .grp-t2:empty { display: none; }
 .grp-nota { margin-top: 8px; }
 .grp-pessoas { padding: 4px 16px; }
