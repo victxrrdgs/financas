@@ -1,7 +1,7 @@
 // Dívidas interativas (v4.3): barra empilhada que encolhe mês a mês, efeito do extra mensal e quitações de verdade.
 // Funções puras: recebem as dívidas (P.listaDividas) e devolvem objetos; o HTML fica no app.js.
-import * as C from './calc.js?v=5.8';
-import * as P from './planos.js?v=5.8';
+import * as C from './calc.js?v=5.9';
+import * as P from './planos.js?v=5.9';
 
 // Uma cor por dívida (paleta categórica validada no fundo #15171c). O lima fica para "quitada".
 export const CORES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#9085e9'];

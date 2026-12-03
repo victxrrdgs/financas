@@ -1,4 +1,4 @@
-// Worker "ponte-bot" (Cloudflare). Duas funções no mesmo Worker:
+// Worker "ponte-bot" (Cloudflare). Três funções no mesmo Worker:
 // 1. Ponte do bot: o Telegram chama este Worker por webhook; ele responde 200 na hora e repassa o update
 //    ao app da Web do Apps Script, que roda o doPost. O 302 do Google é ignorado.
 // 2. Porteiro do app (POST /app): IA e Open Finance. Confere o ID token do Firebase (assinatura com as chaves
@@ -6,6 +6,8 @@
 //    com o uid já conferido. O app não conhece a URL do Apps Script.
 // Secrets do Worker: APPS_SCRIPT_URL (.../exec?k=SEGREDO) e WEBHOOK_SECRET (o mesmo do setWebhook).
 // Os valores aparecem no Telegram com /ponte (só para o dono do bot).
+// 3. Turnstile (convites e link público): GET /config dá a chave do site (variável TURNSTILE_SITE) e
+//    POST /turnstile confere a resposta no Cloudflare (secret TURNSTILE_SECRET). Sem as duas, o app não pede nada.
 // Opcional: binding de Rate Limiting "LIMITE" (senão vale o contador em memória abaixo).
 
 const PROJETO = 'minhas-financas-1ed86';
@@ -52,7 +54,7 @@ export async function dentroDoLimite(env, uid, agora = Date.now()) {
 
 function cors(req) {
   const o = req.headers.get('origin') || '';
-  return { 'access-control-allow-origin': ORIGENS.includes(o) ? o : ORIGENS[0], 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' };
+  return { 'access-control-allow-origin': ORIGENS.includes(o) ? o : ORIGENS[0], 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' };
 }
 const resposta = (req, obj) => new Response(JSON.stringify(obj), { headers: { 'content-type': 'application/json', ...cors(req) } });
 
@@ -71,9 +73,26 @@ async function porteiro(req, env) {
   try { return resposta(req, JSON.parse(texto)); } catch (e) { return resposta(req, { ok: false, erro: 'O bot não respondeu agora (HTTP ' + r.status + ').' }); }
 }
 
+async function turnstile(req, env) {
+  if (!env.TURNSTILE_SECRET) return resposta(req, { ok: true });
+  let token = '';
+  try { token = String(JSON.parse(await req.text()).token || ''); } catch (e) { }
+  const form = new FormData();
+  form.append('secret', env.TURNSTILE_SECRET); form.append('response', token.slice(0, 2048));
+  const ip = req.headers.get('cf-connecting-ip'); if (ip) form.append('remoteip', ip);
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+  const j = await r.json().catch(() => ({}));
+  return resposta(req, { ok: !!j.success });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === '/config') return resposta(req, { turnstile: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE || '' : '' });
+    if (url.pathname === '/turnstile') {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+      if (req.method === 'POST') return turnstile(req, env);
+    }
     if (url.pathname === '/app') {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
       if (req.method === 'POST') return porteiro(req, env);

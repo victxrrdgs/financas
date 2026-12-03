@@ -48,3 +48,17 @@ test('webhook do Telegram continua exigindo o segredo', async () => {
   const r = await ponte.fetch(new Request('https://w.dev/', { method: 'POST', body: '{}' }), { WEBHOOK_SECRET: 's' }, { waitUntil() {} });
   assert.equal(r.status, 403);
 });
+test('Turnstile: sem chaves não pede nada; com chaves confere no Cloudflare', async () => {
+  const cfg = await (await ponte.fetch(new Request('https://w.dev/config'), {}, {})).json();
+  assert.equal(cfg.turnstile, '');
+  const env = { TURNSTILE_SITE: 'site', TURNSTILE_SECRET: 'seg' };
+  assert.equal((await (await ponte.fetch(new Request('https://w.dev/config'), env, {})).json()).turnstile, 'site');
+  const antes = globalThis.fetch; let enviado;
+  globalThis.fetch = async (u, o) => { enviado = o.body; return Response.json({ success: o.body.get('response') === 'bom' }); };
+  try {
+    const pedir = (token) => ponte.fetch(new Request('https://w.dev/turnstile', { method: 'POST', body: JSON.stringify({ token }) }), env, {}).then((r) => r.json());
+    assert.equal((await pedir('bom')).ok, true);
+    assert.equal(enviado.get('secret'), 'seg');
+    assert.equal((await pedir('ruim')).ok, false);
+  } finally { globalThis.fetch = antes; }
+});

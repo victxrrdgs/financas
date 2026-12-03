@@ -1,18 +1,19 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.8';
-import * as C from './calc.js?v=5.8';
-import * as P from './planos.js?v=5.8';
-import * as L from './lock.js?v=5.8';
-import { interpretar, marcar } from './parser.js?v=5.8';
-import { icone, vigiarEmojis } from './icons.js?v=5.8';
-import * as H from './hoje.js?v=5.8';
-import * as F from './folego.js?v=5.8';
-import * as V from './dividas.js?v=5.8';
-import * as U from './ui.js?v=5.8';
-import * as G from './grupos.js?v=5.8';
-import * as K from './caixa.js?v=5.8';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.8';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.9';
+import * as C from './calc.js?v=5.9';
+import * as P from './planos.js?v=5.9';
+import * as L from './lock.js?v=5.9';
+import { interpretar, marcar } from './parser.js?v=5.9';
+import { icone, vigiarEmojis } from './icons.js?v=5.9';
+import * as H from './hoje.js?v=5.9';
+import * as F from './folego.js?v=5.9';
+import * as V from './dividas.js?v=5.9';
+import * as U from './ui.js?v=5.9';
+import * as G from './grupos.js?v=5.9';
+import * as K from './caixa.js?v=5.9';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.9';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.9';
 
-const VERSAO = '5.8';
+const VERSAO = '5.9';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1424,7 +1425,7 @@ function telaRegras() {
 
 // ----- IA (v5.3): insight do dia e "Pergunte", pelo porteiro e o app da Web do bot (a chave do Gemini fica no Apps Script) -----
 // Porteiro (Worker da ponte, bot/ponte.js): confere o login e o limite por minuto e repassa ao bot.
-const IA_URL = 'https://ponte-bot.victxrrdgs.workers.dev/app';
+const IA_URL = `${PORTEIRO}/app`;
 const IA_AVISO = 'Só totais (sem nomes de lugares, pessoas ou contas) vão para o Gemini, do Google. No plano grátis o Google pode usar esses dados para melhorar o produto. Dá para desligar em Mais.';
 let iaCarregando = false;
 let iaFora = ''; // dia em que a IA não respondeu: o card some até amanhã (ou até recarregar o app)
@@ -2333,7 +2334,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.8');
+    const X = await import('./planilha.js?v=5.9');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3242,6 +3243,7 @@ function digitarCodigo() {
 
 async function abrirConvite(cod) {
   if (conexaoAtiva()) { toast(`Você já está conectado com ${nomeOutro()}. Desfaça a conexão antes.`); return; }
+  if (!(await humanoNoModal())) return;
   let conv = null;
   try { conv = await store.lerConvite(cod); } catch (e) { console.warn(e); }
   if (!conv || !(conv.expira > Date.now())) { toast('Convite não encontrado, vencido ou já usado'); return; }
@@ -3759,6 +3761,7 @@ async function convidarGrupo() {
 }
 
 async function abrirConviteGrupo(cod) {
+  if (!(await humanoNoModal())) return true;
   let conv = null;
   try { conv = await store.lerConviteGrupo(cod); } catch (e) { console.warn(e); }
   if (!conv) return false;
@@ -3795,9 +3798,23 @@ function campoTexto(titulo, rot, valor, aoSalvar, dica = '') {
 }
 
 // Página só de leitura (?ver=token), para quem não tem conta: abre sem login.
+// Turnstile antes de abrir um convite (1:1 ou grupo); fecha o modal se não passar.
+async function humanoNoModal() {
+  if (modoLocal) return true;
+  let abriu = false;
+  const ok = await verificarHumano(() => { abriu = true; abrirModal('Convite', '<div class="ts"></div>'); return $('#modal-corpo .ts'); });
+  if (abriu) fecharModal();
+  if (!ok) toast('Não deu para confirmar que você não é um robô. Tente de novo.');
+  return ok;
+}
+
 async function mostrarPublico(tok) {
   $('#login').classList.add('hidden'); $('#app').classList.add('hidden');
   const el = $('#publico'); el.classList.remove('hidden');
+  const topo = (t) => `<main><div class="pl-topo"><span class="cap">Minhas Finanças</span><h1>${t}</h1></div><div class="ts"></div></main>`;
+  if (!modoLocal && !(await verificarHumano(() => { el.innerHTML = topo('Link do grupo'); return el.querySelector('.ts'); }))) {
+    el.innerHTML = topo('Não deu para confirmar'); el.querySelector('.ts').innerHTML = '<p class="vazio-txt">Recarregue a página para tentar de novo.</p>'; return;
+  }
   let d = null;
   try { d = await store.lerPublico(tok); } catch (e) { console.warn(e); }
   if (!d) { el.innerHTML = '<main><div class="pl-topo"><span class="cap">Minhas Finanças</span><h1>Link indisponível</h1></div><p class="vazio-txt">Este link foi desligado ou não existe.</p></main>'; return; }
