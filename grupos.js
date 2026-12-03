@@ -209,10 +209,14 @@ export function migrarConexao(itens, acertos, eu, outro, agora = Date.now()) {
 //   onde compensação = min(total que devo, total que me devem) (um abate o outro sem Pix).
 // Devolve [{ id, gastoId, tipo: 'conta'|'entrada', valor, data, descricao, categoria, acertado, acertadoEm }].
 export function lancamentosAcerto(gid, gastos, acertos, eu) {
-  const itens = gastos.map((g) => {
+  // Gasto parcelado com data de acerto: cada parcela é um item (e vira uma conta ou entrada no mês dela).
+  const itens = gastos.flatMap((g) => {
     const liq = cent((g.pagadores || {})[eu]) - cent((g.partes || {})[eu]);
-    return { g, liq, data: g.acertoEm || g.data || '' };
-  }).filter((x) => x.liq !== 0).sort((a, b) => a.data.localeCompare(b.data) || String(a.g.id).localeCompare(String(b.g.id)));
+    const n = nParcelas(g);
+    if (n < 2 || !g.acertoEm) return [{ g, liq, data: g.acertoEm || g.data || '', k: null }];
+    const partes = dividirCent(Math.abs(liq), n);
+    return partes.map((c, k) => ({ g, liq: Math.sign(liq) * c, data: dataParcela(g.acertoEm, k), k, n }));
+  }).filter((x) => x.liq !== 0).sort((a, b) => a.data.localeCompare(b.data) || String(a.g.id).localeCompare(String(b.g.id)) || (a.k || 0) - (b.k || 0));
   const deve = itens.filter((x) => x.liq < 0).reduce((t, x) => t - x.liq, 0);
   const temRec = itens.filter((x) => x.liq > 0).reduce((t, x) => t + x.liq, 0);
   const comp = Math.min(deve, temRec);
@@ -223,13 +227,13 @@ export function lancamentosAcerto(gid, gastos, acertos, eu) {
   const cob = { conta: comp + meus.reduce((t, a) => t + cent(a.valor), 0), entrada: comp + recs.reduce((t, a) => t + cent(a.valor), 0) };
   const acum = { conta: 0, entrada: 0 };
   const out = [];
-  itens.forEach(({ g, liq, data }) => {
+  itens.forEach(({ g, liq, data, k, n }) => {
     const tipo = liq < 0 ? 'conta' : 'entrada';
     acum[tipo] += Math.abs(liq);
     if (!g.acertoEm) return;
     const acertado = acum[tipo] <= cob[tipo];
     out.push({
-      id: `ac_${gid}_${g.id}`, gastoId: g.id, tipo, valor: real(Math.abs(liq)), data, descricao: g.descricao || 'Gasto dividido', categoria: g.categoria || 'Outros',
+      id: `ac_${gid}_${g.id}${k === null || k === undefined ? '' : `_${k + 1}`}`, gastoId: g.id, tipo, valor: real(Math.abs(liq)), data, descricao: `${g.descricao || 'Gasto dividido'}${n ? ` (${k + 1}/${n})` : ''}`, categoria: g.categoria || 'Outros',
       acertado, acertadoEm: acertado ? quando(tipo === 'conta' ? meus : recs, acum[tipo], data) : null,
     });
   });
@@ -324,4 +328,26 @@ export function emAbertoPorGasto(gastos, acertos, de, para) {
   let pool = geral + Math.max(0, volta);
   linhas.forEach((x) => { const c = Math.min(pool, x.falta); x.falta -= c; pool -= c; });
   return linhas.map((x) => ({ ...x, falta: real(x.falta) }));
+}
+
+// ---------- Parcelas no gasto do grupo ----------
+export const nParcelas = (g) => Math.max(1, Math.min(48, Math.floor(Number(g && g.parcelas) || 1)));
+// Divide centavos em n partes; a sobra fica nas primeiras.
+function dividirCent(c, n) { const b = Math.floor(c / n); let r = c - b * n; return Array.from({ length: n }, () => b + (r-- > 0 ? 1 : 0)); }
+// Data da parcela k (0 = a primeira), no mesmo dia do mês (ou no último dia, se o mês for mais curto).
+export function dataParcela(iso, k) {
+  let [a, m, d] = String(iso).split('-').map(Number);
+  m += k; a += Math.floor((m - 1) / 12); m = ((m - 1) % 12) + 1;
+  const ult = new Date(a, m, 0).getDate();
+  return `${a}-${String(m).padStart(2, '0')}-${String(Math.min(d, ult)).padStart(2, '0')}`;
+}
+// Situação das parcelas de quanto `de` deve neste gasto: { n, valor (de cada), pagas, proxima (data) } ou null.
+// "falta" vem de emAbertoPorGasto (pagamentos ligados + saldo geral abatendo os mais antigos).
+export function situacaoParcelas(g, devido, falta) {
+  const n = nParcelas(g); if (n < 2 || !(devido > 0)) return null;
+  const ps = dividirCent(cent(devido), n);
+  let pago = cent(devido) - cent(falta); let pagas = 0;
+  for (const c of ps) { if (pago >= c) { pagas++; pago -= c; } else break; }
+  const base = g.acertoEm || g.data;
+  return { n, valor: real(ps[ps.length - 1]), pagas, proxima: pagas < n && base ? dataParcela(base, pagas) : null };
 }

@@ -177,3 +177,18 @@ test('grupos: o que falta por gasto abate os mais antigos com o saldo geral', ()
   const dev = G.porPar(gastos, acertos).find((x) => x.de === 'eu' && x.para === 'rafa').valor;
   assert.equal(Math.round(l.reduce((t, x) => t + x.falta, 0) * 100) / 100, dev);
 });
+
+test('grupos: gasto parcelado vira uma conta por mês e mostra parcelas pagas', () => {
+  const cel = { id: 'cel', descricao: 'Celular', valor: 1000, data: '2026-12-01', acertoEm: '2027-01-31', parcelas: 10, pagadores: { rafa: 1000 }, partes: { eu: 1000 } };
+  const l = G.lancamentosAcerto('g', [cel], [], 'eu');
+  assert.equal(l.length, 10);
+  assert.deepEqual([l[0].id, l[0].valor, l[0].data, l[0].descricao], ['ac_g_cel_1', 100, '2027-01-31', 'Celular (1/10)']);
+  assert.equal(l[1].data, '2027-02-28');                // fevereiro curto
+  assert.equal(l[9].data, '2027-10-31');
+  // Pagou 250: duas parcelas inteiras pagas (a terceira pela metade); as contas 1 e 2 ficam acertadas.
+  const l2 = G.lancamentosAcerto('g', [cel], [{ de: 'eu', para: 'rafa', valor: 250, data: '2027-02-10' }], 'eu');
+  assert.deepEqual(l2.slice(0, 3).map((x) => x.acertado), [true, true, false]);
+  assert.deepEqual(G.situacaoParcelas(cel, 1000, 750), { n: 10, valor: 100, pagas: 2, proxima: '2027-03-31' });
+  assert.equal(G.situacaoParcelas({ ...cel, parcelas: 1 }, 1000, 750), null);
+  assert.equal(G.dataParcela('2026-11-15', 3), '2027-02-15');
+});

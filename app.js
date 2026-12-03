@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.26';
-import * as C from './calc.js?v=5.26';
-import * as P from './planos.js?v=5.26';
-import * as L from './lock.js?v=5.26';
-import { interpretar, marcar } from './parser.js?v=5.26';
-import { icone, vigiarEmojis } from './icons.js?v=5.26';
-import * as H from './hoje.js?v=5.26';
-import * as F from './folego.js?v=5.26';
-import * as V from './dividas.js?v=5.26';
-import * as U from './ui.js?v=5.26';
-import * as G from './grupos.js?v=5.26';
-import * as K from './caixa.js?v=5.26';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.26';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.26';
-import * as A from './ajuda.js?v=5.26';
-import * as CX from './caixinhas.js?v=5.26';
-import * as FE from './fechamento.js?v=5.26';
-import * as AS from './assinaturas.js?v=5.26';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.27';
+import * as C from './calc.js?v=5.27';
+import * as P from './planos.js?v=5.27';
+import * as L from './lock.js?v=5.27';
+import { interpretar, marcar } from './parser.js?v=5.27';
+import { icone, vigiarEmojis } from './icons.js?v=5.27';
+import * as H from './hoje.js?v=5.27';
+import * as F from './folego.js?v=5.27';
+import * as V from './dividas.js?v=5.27';
+import * as U from './ui.js?v=5.27';
+import * as G from './grupos.js?v=5.27';
+import * as K from './caixa.js?v=5.27';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.27';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.27';
+import * as A from './ajuda.js?v=5.27';
+import * as CX from './caixinhas.js?v=5.27';
+import * as FE from './fechamento.js?v=5.27';
+import * as AS from './assinaturas.js?v=5.27';
 
-const VERSAO = '5.26';
+const VERSAO = '5.27';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2682,7 +2682,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.26');
+    const X = await import('./planilha.js?v=5.27');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3939,6 +3939,7 @@ function camposDividir(col, id, dados, antigo, div) {
     descricao: dados.descricao, valor: dados.valor, data: dados.data, categoria: dados.categoria || 'Outros', catGrupo: div.cat || G.catDePessoal(dados.categoria),
     pagadores: { [eu]: dados.valor }, partes: div.partes, modo: div.modo, pesos: div.pesos,
     criadoPor: ant ? ant.criadoPor : eu, criadoEm: ant ? ant.criadoEm : Date.now(), origem: { col, id }, lancadoPor: eu,
+    parcelas: Math.max(1, Number(dados.parcelas) || 1),
   });
   return { parteOutro: C.r2(dados.valor - (div.partes[eu] || 0)), divGid: div.gid, divGasto: gastoId, divItem: null, divCid: null };
 }
@@ -4131,7 +4132,7 @@ function telaGrupo() {
     const minha = (s.partes || {})[eu];
     const cg = G.CATS_GRUPO[G.catGrupo(s)];
     return `<div class="row" data-a="grp-gasto" data-id="${s.id}" style="cursor:pointer"><div class="ic" style="--c:${cg.c}">${icone(cg.e)}</div>
-      <div class="info"><div class="t">${esc(s.descricao)}</div>${s.obs ? `<div class="m grp-obs">${esc(s.obs)}</div>` : ''}<div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)}${s.acertoEm && s.acertoEm !== s.data ? ` · acerto ${C.dataBR(s.acertoEm)}` : ''} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div>${progressoGasto(g, s).length ? progressoHTML(g, s, false) : ''}</div>
+      <div class="info"><div class="t">${esc(s.descricao)}</div>${s.obs ? `<div class="m grp-obs">${esc(s.obs)}</div>` : ''}${parcelasHTML(g, s)}<div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)}${G.nParcelas(s) > 1 ? ` em ${G.nParcelas(s)}x` : ''}${s.acertoEm && s.acertoEm !== s.data ? ` · acerto ${C.dataBR(s.acertoEm)}` : ''} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div>${progressoGasto(g, s).length ? progressoHTML(g, s, false) : ''}</div>
       <div class="v">${minha ? fmt(minha) : '—'}</div></div>`;
   };
   const acertos = [...i.acertos].sort((a, b) => (b.em || 0) - (a.em || 0));
@@ -4291,6 +4292,19 @@ function encerrarGrupo() {
   $('#enc-ok').addEventListener('click', () => { store.atualizarGrupo(g.id, { encerrado: true }).then(() => { atividade(g.id, 'encerrou'); fecharModal(); toast('Encerrado 🏁'); trocarTela('grupos'); }); });
 }
 
+// Gasto parcelado: quantas parcelas da parte entre mim e a outra pessoa já foram pagas e quando vence a próxima.
+function parcelasHTML(g, s) {
+  if (G.nParcelas(s) < 2) return '';
+  const eu = usuario.uid; const x = grpDados[g.id] || { gastos: [], acertos: [] };
+  const pares = Object.keys(s.pagadores || {}).flatMap((p) => Object.keys(s.partes || {}).map((d) => [d, p])).filter(([d, p]) => d !== p && (d === eu || p === eu) && G.devidoNoGasto(s, d, p) > 0.005);
+  return pares.map(([d, p]) => {
+    const y = G.emAbertoPorGasto(x.gastos, x.acertos, d, p).find((z) => z.gasto.id === s.id); if (!y) return '';
+    const st = G.situacaoParcelas(s, y.devido, y.falta); if (!st) return '';
+    const quem = d === eu ? `você paga ${esc(nomeEm(g, p))}` : `${esc(nomeEm(g, d))} te paga`;
+    return `<div class="m grp-parc">${st.n}x de ${fmt(st.valor)} (${quem}) · <b>${st.pagas} de ${st.n} pagas</b>${st.proxima ? ` · próxima ${C.dataBR(st.proxima)}` : ' · quitado ✓'}</div>`;
+  }).join('');
+}
+
 function blocoPagamentosGasto(g, s) {
   const temDivida = Object.keys(s.pagadores || {}).some((p) => Object.keys(s.partes || {}).some((d) => d !== p && G.devidoNoGasto(s, d, p) > 0.005));
   if (!temDivida || g.encerrado) return '';
@@ -4344,7 +4358,8 @@ function formGasto(x) {
     <label>Categoria</label>
     <div class="chips grp-catchips" id="g-cat">${Object.entries(G.CATS_GRUPO).map(([k, ci]) => `<button type="button" class="chip" data-cat="${esc(k)}" aria-pressed="${k === catSel}">${icone(ci.e)} ${esc(k)}</button>`).join('')}</div>
     <div class="linha"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
-      <div><label>Acerto em</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
+      <div><label id="g-ac-lbl">${G.nParcelas(x) > 1 ? '1ª parcela em' : 'Acerto em'}</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
+    <label>Parcelas</label><select name="parcelas">${Array.from({ length: 24 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === G.nParcelas(x) ? 'selected' : ''}>${n === 1 ? 'À vista (uma vez só)' : `${n}x`}</option>`).join('')}</select>
     <p class="vazio-txt grp-nota" id="g-acerto"></p>
     <label>Quem pagou</label>
     <select name="pagou">${participantes(g).map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}${um ? '' : `<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option>`}</select>
@@ -4414,8 +4429,11 @@ function formGasto(x) {
       : (l.itens ? `Itens ${fmt(l.itens.subtotal)}${l.itens.servico ? ` + 10% ${fmt(l.itens.servico)}` : ''}${l.itens.extra ? ` + extra ${fmt(l.itens.extra)}` : ''}<br>` : '') + Object.entries(l.partes).map(([u, v]) => `${quem(u)}: <b>${fmt(v)}</b>`).join(' · ');
     // O que muda de mão para mim, e em que mês pesa.
     const liq = C.r2((l.pagadores[eu] || 0) - ((l.partes || {})[eu] || 0));
-    const ac = form.acertoEm.value;
+    const ac = form.acertoEm.value; const np = Number(form.parcelas.value) || 1;
+    $('#g-ac-lbl').textContent = np > 1 ? '1ª parcela em' : 'Acerto em';
+    const ult = ac && np > 1 ? G.dataParcela(ac, np - 1) : ac;
     $('#g-acerto').innerHTML = !l.partes || !ac || Math.abs(liq) < 0.005 ? 'Nada muda de mão para você neste gasto.'
+      : np > 1 ? `Vira <b>${np} ${liq < 0 ? 'contas a pagar' : 'entradas'} de ${fmt(Math.abs(liq) / np)}</b>, uma por mês, de ${C.nomeMes(ac.slice(0, 7)).toLowerCase()} a ${C.nomeMes(ult.slice(0, 7)).toLowerCase()}.`
       : liq < 0 ? `Vira <b>conta a pagar de ${fmt(-liq)}</b> em ${C.dataBR(ac)} (pesa em ${C.nomeMes(ac.slice(0, 7)).toLowerCase()}).`
       : `Vira <b>entrada de ${fmt(liq)}</b> em ${C.dataBR(ac)}.`;
   };
@@ -4429,7 +4447,7 @@ function formGasto(x) {
     if (Math.abs(Object.values(l.pagadores).reduce((t, v) => t + v, 0) - l.valor) > 0.005) { toast('Os pagamentos precisam somar o total'); return; }
     if (!l.partes) { toast('Confira a divisão'); return; }
     store.definirGasto(g.id, x.id || store.novoId(), {
-      descricao: f.get('descricao').trim(), obs: String(f.get('obs') || '').trim(), valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
+      descricao: f.get('descricao').trim(), obs: String(f.get('obs') || '').trim(), parcelas: Number(f.get('parcelas')) || 1, valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
       pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' || modo === 'itens' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
       ...(modo === 'itens' ? { itens: itens.filter((i) => Number(i.valor) > 0 && i.quem.length).map((i) => ({ descricao: String(i.descricao || '').trim(), valor: C.r2(Number(i.valor)), quem: i.quem })), servico: f.get('servico') === 'on', extra: C.parseValor(f.get('extra')) || 0 } : {}),
       ...(base ? { repete: f.get('repete') === 'on', ...(x.repete && f.get('repete') !== 'on' ? { ateYm: C.hojeISO().slice(0, 7) } : {}) } : { recDe: x.recDe }),

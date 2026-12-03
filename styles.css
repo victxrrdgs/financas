@@ -1303,3 +1303,5 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .grp-hist b { font-weight: 400; color: var(--text-2); }
 .grp-pag { background: var(--surface); border-radius: var(--r); padding: 14px 16px; margin: 4px 0 12px; }
 .grp-pag .btn { width: 100%; margin-top: 12px; }
+.grp-parc { color: var(--text-2); }
+.grp-parc b { font-weight: var(--fw-tx); color: var(--text); }
