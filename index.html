@@ -12,23 +12,23 @@
   <meta name="apple-mobile-web-app-title" content="Moss">
   <title>Moss</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png?v=3">
-  <link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
+  <link rel="icon" href="icons/icon-192.png?v=4">
+  <link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5.11">
+  <link rel="stylesheet" href="styles.css?v=5.12">
 </head>
 <body>
   <!-- Abertura: o 1º quadro é igual à tela de abertura do Android (fundo + símbolo no centro). Some sozinha em menos de 1 s. -->
   <div id="abertura" aria-hidden="true">
     <div class="ab-conj">
-      <svg class="ab-simbolo" viewBox="100 108 320 292">
-        <path d="M150 190 305 128l30 60" stroke="#fff" stroke-width="22"/>
-        <rect x="120" y="196" width="280" height="184" rx="44" stroke="#fff" stroke-width="22"/>
-        <path d="M155 355l58-39 37 18 62-76" stroke="#c6f432" stroke-width="20"/>
-        <path class="ab-traco" d="M155 355l58-39 37 18 62-76" pathLength="1" stroke-width="20"/>
-        <circle cx="349" cy="293" r="17" fill="#fff" stroke="none"/>
+      <svg class="ab-simbolo" viewBox="80 66 352 352">
+        <defs><linearGradient id="ab-lf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7fdc3a"/><stop offset="1" stop-color="#d4ff4a"/></linearGradient></defs>
+        <g transform="translate(-2 8)">
+          <path class="ab-traco" d="M118 388V214L206 318 292 196V388" pathLength="1" stroke="#fff" stroke-width="44"/>
+          <path class="ab-folha" d="M292 196C296 124 344 88 420 86C420 162 376 200 292 196Z" fill="url(#ab-lf)" stroke="none"/>
+        </g>
       </svg>
       <div class="ab-nome">Moss</div>
     </div>
@@ -38,7 +38,7 @@
   <!-- Login -->
   <section id="login" class="hidden">
     <div class="login-card g">
-      <img class="logo" src="icons/icon-192.png?v=3" alt="">
+      <img class="logo" src="icons/icon-192.png?v=4" alt="">
       <h1>Moss</h1>
       <p>Contas, cartões, orçamentos e metas.<br>Sincronizado entre seus aparelhos.</p>
       <button id="btn-login" class="btn primary big">Entrar com Google</button>
@@ -85,7 +85,7 @@
   <!-- Bloqueio do app -->
   <section id="lock" class="hidden">
     <div class="lock-box">
-      <img class="logo" src="icons/icon-192.png?v=3" alt="">
+      <img class="logo" src="icons/icon-192.png?v=4" alt="">
       <h2>Moss</h2>
       <p id="lock-msg">Digite seu PIN</p>
       <div class="pin-dots" id="pin-dots"></div>
@@ -117,6 +117,6 @@
   <div id="toast" class="toast g hidden"></div>
 
   <!-- Ao publicar uma versão nova, aumente o ?v= aqui e nos imports do app.js. -->
-  <script type="module" src="app.js?v=5.11"></script>
+  <script type="module" src="app.js?v=5.12"></script>
 </body>
 </html>

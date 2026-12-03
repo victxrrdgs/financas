@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.11';
-import * as C from './calc.js?v=5.11';
-import * as P from './planos.js?v=5.11';
-import * as L from './lock.js?v=5.11';
-import { interpretar, marcar } from './parser.js?v=5.11';
-import { icone, vigiarEmojis } from './icons.js?v=5.11';
-import * as H from './hoje.js?v=5.11';
-import * as F from './folego.js?v=5.11';
-import * as V from './dividas.js?v=5.11';
-import * as U from './ui.js?v=5.11';
-import * as G from './grupos.js?v=5.11';
-import * as K from './caixa.js?v=5.11';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.11';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.11';
-import * as A from './ajuda.js?v=5.11';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.12';
+import * as C from './calc.js?v=5.12';
+import * as P from './planos.js?v=5.12';
+import * as L from './lock.js?v=5.12';
+import { interpretar, marcar } from './parser.js?v=5.12';
+import { icone, vigiarEmojis } from './icons.js?v=5.12';
+import * as H from './hoje.js?v=5.12';
+import * as F from './folego.js?v=5.12';
+import * as V from './dividas.js?v=5.12';
+import * as U from './ui.js?v=5.12';
+import * as G from './grupos.js?v=5.12';
+import * as K from './caixa.js?v=5.12';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.12';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.12';
+import * as A from './ajuda.js?v=5.12';
 
-const VERSAO = '5.11';
+const VERSAO = '5.12';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2356,7 +2356,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.11');
+    const X = await import('./planilha.js?v=5.12');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
