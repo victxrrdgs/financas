@@ -113,6 +113,65 @@ export function tituloGrupo(g, eu) {
   return (outro && g.nomes && g.nomes[outro]) || g.nome || 'Nova pessoa';
 }
 
+// ---------- Categorias de rolê (D2): iguais para todo grupo e 1:1 ----------
+// Cada uma aponta para uma categoria pessoal, onde a minha parte cai nos relatórios.
+export const CATS_GRUPO = {
+  'Alimentação': { e: '🍔', c: '#facc15', pessoal: 'Restaurantes' },
+  'Bebidas': { e: '🍺', c: '#fb923c', pessoal: 'Restaurantes' },
+  'Mercado': { e: '🛒', c: '#4ade80', pessoal: 'Alimentação' },
+  'Lazer': { e: '🎮', c: '#f472b6', pessoal: 'Lazer' },
+  'Transporte': { e: '🚗', c: '#60a5fa', pessoal: 'Transporte' },
+  'Hospedagem': { e: '🏨', c: '#c084fc', pessoal: 'Lazer' },
+  'Casa': { e: '🏠', c: '#ff8a4c', pessoal: 'Moradia' },
+  'Outros': { e: '📦', c: '#a1a1aa', pessoal: 'Outros' },
+};
+// Gastos antigos só têm a categoria pessoal: traduz para a de rolê mais próxima.
+const DE_PESSOAL = { Restaurantes: 'Alimentação', 'Alimentação': 'Mercado', Lazer: 'Lazer', Transporte: 'Transporte', Moradia: 'Casa', 'Água/Luz/Internet': 'Casa' };
+export const catGrupo = (g) => (g && CATS_GRUPO[g.catGrupo] ? g.catGrupo : DE_PESSOAL[g && g.categoria] || 'Outros');
+export const catPessoal = (k) => (CATS_GRUPO[k] || CATS_GRUPO.Outros).pessoal;
+
+// Resumo do grupo: total gasto, minha parte, por categoria (maior primeiro) e por pessoa (pagou × consumiu).
+export function resumoGrupo(gastos, membros = [], eu = null) {
+  const cat = {}; const pes = Object.fromEntries(membros.map((u) => [u, { pagou: 0, consumiu: 0 }]));
+  const p = (u) => (pes[u] = pes[u] || { pagou: 0, consumiu: 0 });
+  let total = 0;
+  gastos.forEach((g) => {
+    total += cent(g.valor);
+    const k = catGrupo(g); cat[k] = (cat[k] || 0) + cent(g.valor);
+    Object.entries(g.pagadores || {}).forEach(([u, v]) => { p(u).pagou += cent(v); });
+    Object.entries(g.partes || {}).forEach(([u, v]) => { p(u).consumiu += cent(v); });
+  });
+  return {
+    total: real(total),
+    minha: eu && pes[eu] ? real(pes[eu].consumiu) : 0,
+    porCategoria: Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, c]) => ({ categoria: k, valor: real(c), pct: total ? c / total : 0 })),
+    porPessoa: Object.entries(pes).map(([u, x]) => ({ uid: u, pagou: real(x.pagou), consumiu: real(x.consumiu) })).sort((a, b) => b.consumiu - a.consumiu),
+  };
+}
+
+// Visão geral: o que cada pessoa me deve (positivo) ou eu devo a ela (negativo), somando todos os grupos.
+// fontes: [{ id, gastos, acertos }] (grupos) e extras: [{ id, uid, valor }] (ex.: a conexão 1:1 antiga).
+// Usa a dívida entre pares (porPar), que é a relação real entre as duas pessoas, sem a simplificação do grupo.
+export function visaoGeral(fontes, eu, extras = []) {
+  const m = new Map();
+  const add = (uid, id, c) => {
+    if (!c) return;
+    const x = m.get(uid) || { uid, total: 0, onde: [] };
+    x.total += c; x.onde.push({ id, valor: real(c) }); m.set(uid, x);
+  };
+  fontes.forEach((f) => porPar(f.gastos || [], f.acertos || []).forEach((t) => {
+    if (t.para === eu) add(t.de, f.id, cent(t.valor));
+    else if (t.de === eu) add(t.para, f.id, -cent(t.valor));
+  }));
+  extras.forEach((e) => add(e.uid, e.id, cent(e.valor)));
+  const pessoas = [...m.values()].filter((x) => x.total !== 0).map((x) => ({ ...x, total: real(x.total) })).sort((a, b) => b.total - a.total);
+  return {
+    pessoas,
+    meDevem: real(pessoas.filter((x) => x.total > 0).reduce((t, x) => t + cent(x.total), 0)),
+    devo: real(-pessoas.filter((x) => x.total < 0).reduce((t, x) => t + cent(x.total), 0)),
+  };
+}
+
 // Gasto dividido com data de acerto (v5.6): o dinheiro que muda de mão vira lançamento meu no dia do acerto.
 // Por gasto com `acertoEm`: líquido = o que paguei − a minha parte. Negativo → conta a pagar; positivo → entrada.
 // Quitação em ordem de data (gastos sem acertoEm também consomem, por serem mais antigos):

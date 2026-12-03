@@ -1067,6 +1067,23 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 .grp-qr { width: 220px; margin: 16px auto 0; padding: 10px; background: var(--text); border-radius: var(--r-sm); color: var(--bg); font-size: var(--fs-r); font-weight: var(--fw-r); text-align: center; }
 .grp-qr:empty { display: none; }
 .grp-qr svg { width: 100%; height: auto; display: block; stroke: none; }
+/* D2: visão geral, resumo e categorias de rolê */
+.grp-visao { padding: 16px; margin-top: 14px; }
+.grp-vt { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grp-vt > div { display: flex; flex-direction: column; gap: 4px; }
+.grp-vt b { font-size: var(--fs-st); font-weight: var(--fw-st); letter-spacing: -.03em; }
+.grp-visao .grp-pessoas { padding: 0; margin-top: 10px; border-top: 1px solid var(--line); }
+.grp-pv { width: 100%; min-height: 48px; align-items: center; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; text-align: left; cursor: pointer; }
+.grp-pv:first-child { border-top: 0; }
+.grp-pm { display: block; margin-top: 2px; font-size: var(--fs-r); }
+.grp-cats { padding: 6px 16px 14px; margin-top: 10px; }
+.grp-cat { padding-top: 10px; }
+.grp-cat1 { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-tx); font-weight: var(--fw-tx); }
+.grp-cat1 b { font-weight: 400; white-space: nowrap; }
+.grp-cat1 small { color: var(--muted); }
+.grp-cat .barra { margin-top: 8px; }
+.grp-pessoas.card { margin-top: 10px; }
+.grp-catchips { flex-wrap: wrap; margin-top: 2px; }
 #publico main { padding-top: calc(var(--st) + 10px); padding-bottom: 60px; }
 
 /* ---------- Caixa de entrada e regras (v5.2) ---------- */

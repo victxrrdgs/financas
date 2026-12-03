@@ -52,3 +52,38 @@ test('grupos: 1:1 usa o nome da outra pessoa como título', () => {
   assert.equal(G.tituloGrupo({ nome: 'Casa', membros: ['eu'] }, 'eu'), 'Casa');
   assert.equal(G.eh11({ nome: 'Casa' }), false);
 });
+
+test('grupos: categorias de rolê e tradução das antigas', () => {
+  assert.equal(G.catGrupo({ catGrupo: 'Bebidas', categoria: 'Restaurantes' }), 'Bebidas');
+  assert.equal(G.catGrupo({ categoria: 'Restaurantes' }), 'Alimentação');   // gasto antigo
+  assert.equal(G.catGrupo({ categoria: 'Alimentação' }), 'Mercado');
+  assert.equal(G.catGrupo({ categoria: 'Saúde' }), 'Outros');
+  assert.equal(G.catPessoal('Bebidas'), 'Restaurantes');
+  assert.equal(G.catPessoal('Hospedagem'), 'Lazer');
+  assert.equal(G.catPessoal('xyz'), 'Outros');
+});
+
+test('grupos: resumo por categoria e por pessoa', () => {
+  const gastos = [
+    { valor: 90, catGrupo: 'Alimentação', pagadores: { a: 90 }, partes: { a: 30, b: 30, c: 30 } },
+    { valor: 60, catGrupo: 'Bebidas', pagadores: { b: 60 }, partes: { b: 30, c: 30 } },
+    { valor: 30, categoria: 'Restaurantes', pagadores: { c: 30 }, partes: { a: 15, c: 15 } },
+  ];
+  const r = G.resumoGrupo(gastos, ['a', 'b', 'c'], 'a');
+  assert.equal(r.total, 180);
+  assert.equal(r.minha, 45);
+  assert.deepEqual(r.porCategoria.map((x) => [x.categoria, x.valor]), [['Alimentação', 120], ['Bebidas', 60]]);
+  assert.deepEqual(r.porPessoa.find((x) => x.uid === 'c'), { uid: 'c', pagou: 30, consumiu: 75 });
+});
+
+test('grupos: visão geral soma a mesma pessoa em vários grupos', () => {
+  const viagem = { id: 'v', gastos: [{ pagadores: { eu: 100 }, partes: { eu: 50, ana: 50 } }], acertos: [] };
+  const casa = { id: 'c', gastos: [{ pagadores: { ana: 60 }, partes: { eu: 30, ana: 30 } }, { pagadores: { bia: 40 }, partes: { eu: 20, bia: 20 } }], acertos: [] };
+  const v = G.visaoGeral([viagem, casa], 'eu', [{ id: 'cx', uid: 'ana', valor: 5 }]);
+  assert.deepEqual(v.pessoas.map((p) => [p.uid, p.total, p.onde.length]), [['ana', 25, 3], ['bia', -20, 1]]);
+  assert.equal(v.meDevem, 25);
+  assert.equal(v.devo, 20);
+  // Depois do acerto com a Bia ela some da lista.
+  casa.acertos = [{ de: 'eu', para: 'bia', valor: 20 }];
+  assert.deepEqual(G.visaoGeral([casa], 'eu').pessoas.map((p) => p.uid), ['ana']);
+});
