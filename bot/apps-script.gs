@@ -87,7 +87,7 @@ var AJUDA = '<b>Como lançar</b> (é só escrever):\n' +
   '• <code>débito 30 padaria nubank</code> → pago da conta\n' +
   '• <code>recebi 1800 seguro nubank</code> → entrada\n' +
   '• <code>ontem 40 ifood nubank</code> ou <code>12/11 ...</code> → outra data\n\n' +
-  'Depois é só tocar em <b>Mudar categoria</b> ou <b>Desfazer</b>.\n\n<b>Perguntas</b>: <code>quanto gastei com mercado</code> · <code>quanto gastei essa semana</code> · <code>qual a maior despesa do mês</code>\nComandos: /ajuda · /contas';
+  'Depois é só tocar em <b>Mudar categoria</b> ou <b>Desfazer</b>.\n\n<b>Perguntas</b>: <code>quanto gastei com mercado</code> · <code>quanto gastei essa semana</code> · <code>qual a maior despesa do mês</code>\n<b>Dividir</b>: <code>/dividir 120 pizza rafa</code> (você pagou, divide igual) · /devo (quem deve a quem)\nComandos: /ajuda · /contas';
 
 // ---------------- Interpretação ----------------
 // Manter em sincronia com parser.js do app (mesmas regras de leitura).
@@ -439,6 +439,8 @@ function processar(up) {
     else if (texto === '/ajuda' || texto === '/help') responder(chat, AJUDA);
     else if (/^\/captura\b/.test(texto)) responder(chat, textoCaptura(chat, uid));
     else if (/^\/ponte\b/.test(texto) && String(chat) === PROPS.getProperty('ALLOWED_CHAT')) comandoPonte(chat, texto);
+    else if (/^\/devo(@\w+)?\b/.test(texto)) responder(chat, textoDevo(uid));
+    else if (/^\/dividir(@\w+)?\b/.test(texto)) cmdDividir(chat, uid, texto.replace(/^\/dividir(@\w+)?/, ''));
     else if (comandoConsulta(chat, texto)) { }
     else if (texto === '/contas') responder(chat, listar('carteiras').map(function (c) { return (c.tipo === 'cartao' ? '💳 ' : '🏦 ') + c.nome; }).join('\n') || 'Nenhuma cadastrada.');
     else if (texto && perguntar(chat, texto)) { }
@@ -518,7 +520,7 @@ function migrarParaPolling() {
 }
 
 // Suba estes números para o bot reaplicar o perfil ou a foto no próximo acionador.
-var PERFIL_V = '3';
+var PERFIL_V = '4';
 var FOTO_V = '1';
 // Tarefas que não dependem de mensagens (rodam no poll ou, com a ponte, a cada 10 min).
 function tarefas_() {
@@ -1469,7 +1471,7 @@ function avisoDiario() {
   alvos.forEach(function (a) {
     if (PROPS.getProperty('AVISO_' + a[0]) === hoje) return;
     PROPS.setProperty('AVISO_' + a[0], hoje);
-    try { UID = a[1]; try { gerarRecorrentesBot(); } catch (e) { console.log('recorrentes falhou: ' + e.message); } var t = textoAvisos(true); if (t) responder(a[0], t, botoesAvisos()); if (new Date().getDate() === 1) responder(a[0], textoFechamento(), [[{ text: 'Fechar o mês no app', url: 'https://mossapp.pages.dev/' }]]); if (new Date().getDay() === 0) responder(a[0], resumoSemanal()); }
+    try { UID = a[1]; try { gerarRecorrentesBot(); } catch (e) { console.log('recorrentes falhou: ' + e.message); } var t = textoAvisos(true); if (t) responder(a[0], t, botoesAvisos()); if (new Date().getDate() === 1) responder(a[0], textoFechamento(), [[{ text: 'Fechar o mês no app', url: 'https://mossapp.pages.dev/' }]]); if (new Date().getDay() === 0) responder(a[0], resumoSemanal()); if (new Date().getDay() === 1) { try { var tv = textoDevo(a[1], true); if (tv) responder(a[0], tv); } catch (e) { console.log('devo: ' + e.message); } } }
     catch (e) { console.log('aviso falhou p/ chat ' + a[0] + ': ' + e.message); }
   });
   UID = UID_DONO;
@@ -1518,6 +1520,8 @@ function configurarPerfilBot() {
     { command: 'hoje', description: 'Quanto posso gastar hoje' },
     { command: 'avisos', description: 'Vencimentos e alertas' },
     { command: 'semana', description: 'Resumo dos últimos 7 dias' },
+    { command: 'devo', description: 'Quem te deve e quanto você deve' },
+    { command: 'dividir', description: 'Dividir um gasto (ex.: /dividir 120 pizza rafa)' },
     { command: 'contas', description: 'Minhas contas e cartões' },
     { command: 'ajuda', description: 'Como lançar gastos' },
     { command: 'sair', description: 'Desconectar este Telegram' }
@@ -1698,4 +1702,110 @@ function respostaIA(conteudo, viaPorteiro) {
     console.log('ia: ' + err.message);
     return json({ ok: false, erro: String(err.message || err).slice(0, 160) });
   }
+}
+
+// ---------------- Dividir contas pelo bot (D4): /devo e /dividir ----------------
+// Os grupos ficam em grupos/{gid} (fora de usuarios/), com gastos/ e acertos/ dentro. Campos com mapas (pagadores,
+// partes, nomes, convidados) precisam do leitor completo (valFS); a conta "quem deve a quem" é a mesma do app (porPar).
+function valFS(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('mapValue' in v) { var o = {}; var f = v.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = valFS(f[k]); }); return o; }
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(valFS);
+  return null;
+}
+function docFS(doc) { var o = { id: doc.name.split('/').pop() }; var f = doc.fields || {}; Object.keys(f).forEach(function (k) { o[k] = valFS(f[k]); }); return o; }
+function paraValFS(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(paraValFS) } };
+  if (typeof v === 'object') { var f = {}; Object.keys(v).forEach(function (k) { f[k] = paraValFS(v[k]); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(v) };
+}
+function gruposDe(uid) {
+  var url = 'https://firestore.googleapis.com/v1/projects/' + PROJETO + '/databases/(default)/documents:runQuery';
+  var r = UrlFetchApp.fetch(url, { method: 'post', muteHttpExceptions: true, contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': PROJETO },
+    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'grupos' }], where: { fieldFilter: { field: { fieldPath: 'membros' }, op: 'ARRAY_CONTAINS', value: { stringValue: uid } } } } }) });
+  if (r.getResponseCode() >= 300) throw new Error('grupos ' + r.getResponseCode());
+  return JSON.parse(r.getContentText() || '[]').filter(function (x) { return x.document; }).map(function (x) { return docFS(x.document); });
+}
+function subGrupo(gid, sub) { var r = fsRaiz('get', 'grupos/' + gid + '/' + sub + '?pageSize=300'); return (r.body.documents || []).map(docFS); }
+function centG(v) { return Math.round((Number(v) || 0) * 100); }
+function porParG(gastos, acertos) {
+  var m = {};
+  function add(de, para, c) { if (de === para || !c) return; var k = de < para ? de + '|' + para : para + '|' + de; m[k] = (m[k] || 0) + (de < para ? c : -c); }
+  gastos.forEach(function (g) {
+    var pag = Object.keys(g.pagadores || {}).map(function (u) { return [u, centG(g.pagadores[u])]; });
+    var tot = pag.reduce(function (t, p) { return t + p[1]; }, 0); if (!tot) return;
+    Object.keys(g.partes || {}).forEach(function (u) { pag.forEach(function (p) { add(u, p[0], Math.round(centG(g.partes[u]) * p[1] / tot)); }); });
+  });
+  acertos.forEach(function (a) { add(a.para, a.de, centG(a.valor)); });
+  var out = [];
+  Object.keys(m).forEach(function (k) { var ab = k.split('|'); var c = m[k]; if (c > 0) out.push({ de: ab[0], para: ab[1], c: c }); else if (c < 0) out.push({ de: ab[1], para: ab[0], c: -c }); });
+  return out;
+}
+function nomeNoGrupo(g, u) { return ((g.nomes || {})[u]) || ((g.convidados || {})[u]) || 'Alguém'; }
+function tituloG(g, uid) {
+  if (g.tipo !== '1:1') return g.nome || 'Grupo';
+  var outro = (g.membros || []).filter(function (u) { return u !== uid; })[0];
+  return (outro && (g.nomes || {})[outro]) || g.nome || 'Pessoa';
+}
+// Texto da visão geral: quanto cada pessoa te deve ou você deve, somando 1:1 e grupos (os encerrados também, se tiver saldo).
+function textoDevo(uid, soSeHouver) {
+  var pessoas = {};
+  gruposDe(uid).forEach(function (g) {
+    porParG(subGrupo(g.id, 'gastos'), subGrupo(g.id, 'acertos')).forEach(function (t) {
+      var outro = t.para === uid ? t.de : t.de === uid ? t.para : null; if (!outro) return;
+      var c = t.para === uid ? t.c : -t.c;
+      var p = pessoas[outro] = pessoas[outro] || { nome: nomeNoGrupo(g, outro), c: 0, onde: [] };
+      p.c += c; p.onde.push(tituloG(g, uid));
+    });
+  });
+  var l = Object.keys(pessoas).map(function (k) { return pessoas[k]; }).filter(function (p) { return p.c; }).sort(function (a, b) { return b.c - a.c; });
+  if (!l.length) return soSeHouver ? '' : '🤝 Tudo acertado: ninguém te deve e você não deve a ninguém.';
+  var rec = l.filter(function (p) { return p.c > 0; }).reduce(function (t, p) { return t + p.c; }, 0);
+  var dev = -l.filter(function (p) { return p.c < 0; }).reduce(function (t, p) { return t + p.c; }, 0);
+  return '🤝 <b>Dividir contas</b>\nTe devem ' + brl(rec / 100) + ' · Você deve ' + brl(dev / 100) + '\n\n' +
+    l.map(function (p) { return '• ' + esc(p.nome) + (p.c > 0 ? ' te deve ' : ': você deve ') + '<b>' + brl(Math.abs(p.c) / 100) + '</b>' + (p.onde.length > 1 ? ' (' + p.onde.length + ' divisões)' : ' · ' + esc(p.onde[0])); }).join('\n') +
+    '\n\nPara acertar com Pix: app → Mais → Dividir contas.';
+}
+var CAT_GRUPO = { Restaurantes: 'Alimentação', 'Alimentação': 'Mercado', Lazer: 'Lazer', Transporte: 'Transporte', Moradia: 'Casa', 'Água/Luz/Internet': 'Casa' };
+// /dividir 120 pizza rafa → você pagou R$ 120 e divide igual com a Rafa (ou com todos de um grupo: /dividir 300 pousada praia).
+function cmdDividir(chat, uid, arg) {
+  var gs = gruposDe(uid).filter(function (g) { return !g.encerrado && ((g.membros || []).length + Object.keys(g.convidados || {}).filter(function (k) { return g.convidados[k]; }).length) >= 2; });
+  var ajuda = 'Escreva assim: <code>/dividir 120 pizza rafa</code>\nVocê pagou e divide igual com a pessoa ou o grupo.\n\nCom quem dá: ' + (gs.map(function (g) { return '<b>' + esc(tituloG(g, uid)) + '</b>'; }).join(', ') || 'nenhuma divisão ainda (crie no app: Mais → Dividir contas)');
+  var mv = String(arg || '').match(/(\d+(?:[.,]\d{1,2})?)/);
+  if (!mv || !gs.length) return responder(chat, ajuda);
+  var valor = numBR(mv[1]);
+  var resto = norm(String(arg).replace(mv[0], ' ')).split(/\s+/).filter(String);
+  var achado = null, usados = [];
+  gs.forEach(function (g) {
+    var palavras = norm(tituloG(g, uid)).split(/\s+/).filter(function (w) { return w.length >= 3; });
+    var hit = resto.filter(function (w) { return palavras.some(function (p) { return p.indexOf(w) === 0 || w.indexOf(p) === 0; }); });
+    if (hit.length && (!achado || hit.length > usados.length)) { achado = g; usados = hit; }
+  });
+  if (!achado && gs.length === 1) achado = gs[0]; // só uma divisão: é com ela
+  if (!achado) return responder(chat, '🤔 Não achei com quem dividir.\n\n' + ajuda);
+  var desc = String(arg).replace(mv[0], ' ').split(/\s+/).filter(function (w) { return w && usados.indexOf(norm(w)) < 0; }).join(' ').trim() || 'Gasto dividido';
+  desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+  var x = null; try { x = interpretar(valor + " " + desc, []); } catch (e) { }
+  var cat = (x && x.categoria) || 'Outros';
+  var ps = (achado.membros || []).concat(Object.keys(achado.convidados || {}).filter(function (k) { return achado.convidados[k]; }));
+  var total = centG(valor); var base = Math.floor(total / ps.length); var sobra = total - base * ps.length;
+  var partes = {}; ps.forEach(function (u, i) { partes[u] = (base + (i < sobra ? 1 : 0)) / 100; });
+  var pag = {}; pag[uid] = valor;
+  var hoje = hojeSP(0);
+  var doc = { descricao: desc, valor: valor, data: hoje, acertoEm: hoje, categoria: cat, catGrupo: CAT_GRUPO[cat] || 'Outros', pagadores: pag, partes: partes, modo: 'igual', pesos: {}, criadoPor: uid, criadoEm: Date.now(), origemBot: true };
+  var f = {}; Object.keys(doc).forEach(function (k) { f[k] = paraValFS(doc[k]); });
+  var r = fsRaiz('post', 'grupos/' + achado.id + '/gastos', { fields: f });
+  if (r.code >= 300) return responder(chat, '⚠️ Não consegui lançar (' + r.code + ').');
+  var at = { quem: uid, texto: 'dividiu ' + desc + ' · ' + brl(valor) + ' (pelo Telegram)', em: Date.now() };
+  var fa = {}; Object.keys(at).forEach(function (k) { fa[k] = paraValFS(at[k]); });
+  try { fsRaiz('post', 'grupos/' + achado.id + '/atividade', { fields: fa }); } catch (e) { }
+  var minha = partes[uid] || 0;
+  responder(chat, '🤝 <b>' + esc(desc) + '</b> · ' + brl(valor) + '\nDividido igual com <b>' + esc(tituloG(achado, uid)) + '</b> (' + ps.length + ' pessoas).\nSua parte: ' + brl(minha) + ' · te devem ' + brl(valor - minha) + '\n\nPara mudar quem divide ou como: app → Dividir contas.');
 }

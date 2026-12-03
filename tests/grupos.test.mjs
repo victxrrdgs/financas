@@ -119,3 +119,26 @@ test('grupos: migração com item marcado sem acerto ganha ajuste', () => {
   const s = G.saldos(m.gastos.map(([, g]) => g), m.acertos.map(([, a]) => a), ['eu', 'rafa']);
   assert.equal(s.eu, -15);
 });
+
+test('grupos: conta por itens com 10% e gorjeta', () => {
+  const r = G.partesPorItens([
+    { valor: 60, quem: ['a', 'b'] },          // 30 / 30
+    { valor: 40, quem: ['a'] },               // a: 40
+    { valor: 10, quem: ['a', 'b', 'c'] },     // 3,34 / 3,33 / 3,33
+  ], { servico: true, extra: 5 });
+  assert.equal(r.subtotal, 110);
+  assert.equal(r.servico, 11);
+  assert.equal(r.total, 126);
+  assert.equal(Object.values(r.partes).reduce((t, v) => Math.round((t + v) * 100) / 100, 0), 126);
+  assert.ok(r.partes.a > r.partes.b && r.partes.b > r.partes.c);
+  assert.equal(G.partesPorItens([{ valor: 10, quem: [] }]), null);
+});
+
+test('grupos: recorrência no grupo gera os meses que faltam, sem repetir', () => {
+  const base = { id: 'alug', repete: true, data: '2026-10-31', valor: 1500, descricao: 'Aluguel', pagadores: { a: 1500 }, partes: { a: 750, b: 750 } };
+  const f = G.recorrenciasFaltando([base, { id: 'alug_2026-11', recDe: 'alug', data: '2026-11-30' }], '2027-02');
+  assert.deepEqual(f.map(([id, g]) => [id, g.data]), [['alug_2026-12', '2026-12-31'], ['alug_2027-01', '2027-01-31'], ['alug_2027-02', '2027-02-28']]);
+  assert.equal(f[0][1].recDe, 'alug');
+  assert.equal(f[0][1].repete, undefined);
+  assert.deepEqual(G.recorrenciasFaltando([{ ...base, ateYm: '2026-11' }], '2027-02').map(([id]) => id), ['alug_2026-11']); // parou em novembro
+});

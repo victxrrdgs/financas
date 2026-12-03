@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.24';
-import * as C from './calc.js?v=5.24';
-import * as P from './planos.js?v=5.24';
-import * as L from './lock.js?v=5.24';
-import { interpretar, marcar } from './parser.js?v=5.24';
-import { icone, vigiarEmojis } from './icons.js?v=5.24';
-import * as H from './hoje.js?v=5.24';
-import * as F from './folego.js?v=5.24';
-import * as V from './dividas.js?v=5.24';
-import * as U from './ui.js?v=5.24';
-import * as G from './grupos.js?v=5.24';
-import * as K from './caixa.js?v=5.24';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.24';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.24';
-import * as A from './ajuda.js?v=5.24';
-import * as CX from './caixinhas.js?v=5.24';
-import * as FE from './fechamento.js?v=5.24';
-import * as AS from './assinaturas.js?v=5.24';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.25';
+import * as C from './calc.js?v=5.25';
+import * as P from './planos.js?v=5.25';
+import * as L from './lock.js?v=5.25';
+import { interpretar, marcar } from './parser.js?v=5.25';
+import { icone, vigiarEmojis } from './icons.js?v=5.25';
+import * as H from './hoje.js?v=5.25';
+import * as F from './folego.js?v=5.25';
+import * as V from './dividas.js?v=5.25';
+import * as U from './ui.js?v=5.25';
+import * as G from './grupos.js?v=5.25';
+import * as K from './caixa.js?v=5.25';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.25';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.25';
+import * as A from './ajuda.js?v=5.25';
+import * as CX from './caixinhas.js?v=5.25';
+import * as FE from './fechamento.js?v=5.25';
+import * as AS from './assinaturas.js?v=5.25';
 
-const VERSAO = '5.24';
+const VERSAO = '5.25';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2682,7 +2682,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.24');
+    const X = await import('./planilha.js?v=5.25');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3982,12 +3982,23 @@ function ouvirGrupos() {
     grupos.forEach((g) => {
       if (grpDados[g.id]) return;
       const x = grpDados[g.id] = { gastos: [], acertos: [] };
-      x.parar = store.assinarGrupo(g.id, (gs, as) => { x.gastos = gs; x.acertos = as; x.carregado = true; atualizarDivGastos(); sincronizarAcertos(); agendarRender(); publicarGrupo(g.id); });
+      x.parar = store.assinarGrupo(g.id, (gs, as) => { x.gastos = gs; x.acertos = as; x.carregado = true; gerarRecorrenciasGrupo(g.id); atualizarDivGastos(); sincronizarAcertos(); agendarRender(); publicarGrupo(g.id); });
     });
     grupos.forEach((g) => publicarGrupo(g.id));
     atualizarDivGastos(); agendarRender();
   });
   return () => { parar(); Object.values(grpDados).forEach((x) => x.parar?.()); Object.keys(grpDados).forEach((k) => delete grpDados[k]); grupos = []; };
+}
+
+// D5: gastos que se repetem todo mês ganham a cópia do mês quando alguém do grupo abre o app (id fixo, sem duplicar).
+const recGeradas = new Set();
+function gerarRecorrenciasGrupo(gid) {
+  const g = grupo(gid); const x = grpDados[gid]; if (!g || !x || g.encerrado) return;
+  G.recorrenciasFaltando(x.gastos, C.hojeISO().slice(0, 7)).forEach(([id, d]) => {
+    if (recGeradas.has(gid + id)) return;
+    recGeradas.add(gid + id);
+    store.definirGasto(gid, id, { ...d, criadoPor: usuario.uid }); // a regra pede que quem cria seja quem grava
+  });
 }
 
 function grpInfo(g) {
@@ -4312,7 +4323,12 @@ function formGasto(x) {
   const quem = (u) => esc(nomeEm(g, u));
   const um = G.eh11(g); // 1:1: um pagador, meio a meio ou por valor
   let catSel = novo ? (um ? 'Casa' : 'Alimentação') : G.catGrupo(x);
-  const modos = um ? [['igual', 'Meio a meio'], ['valor', 'Valor']] : [['igual', 'Igual'], ['valor', 'Valor'], ['pct', '%'], ['cotas', 'Cotas']];
+  const modos = um ? [['igual', 'Meio a meio'], ['valor', 'Valor'], ['itens', 'Itens']] : [['igual', 'Igual'], ['valor', 'Valor'], ['pct', '%'], ['cotas', 'Cotas'], ['itens', 'Itens']];
+  // D5: conta por itens (cada item com quem consumiu; 10% e gorjeta proporcionais).
+  const todos = participantes(g);
+  let itens = (x.itens || []).map((i) => ({ ...i, quem: [...(i.quem || [])] }));
+  if (!itens.length) itens = [{ descricao: '', valor: '', quem: [...todos] }];
+  const base = !x.recDe; // cópia gerada de uma recorrência não repete de novo
   abrirModal(novo ? `Gasto · ${G.tituloGrupo(g, eu)}` : 'Editar gasto', `<form id="f">
     ${campoValor(x.valor, 'Valor total')}
     <label>Descrição</label><input name="descricao" required maxlength="80" autocomplete="off" placeholder="Ex.: Mercado, Aluguel, Pizza" value="${esc(x.descricao)}">
@@ -4328,16 +4344,47 @@ function formGasto(x) {
     <label>Dividir</label>
     <div class="chips" id="g-modo">${modos.map(([k, t]) => `<button type="button" class="chip" data-modo="${k}" aria-pressed="${x.modo === k}">${t}</button>`).join('')}</div>
     <div class="grp-parts">${participantes(g).map((u) => `<label class="grp-linha"><input type="checkbox" data-part="${u}" ${(x.partes || {})[u] !== undefined ? 'checked' : ''}><span>${quem(u)}</span><input data-peso="${u}" inputmode="decimal" value="${(x.pesos || {})[u] ?? ''}" placeholder="0"></label>`).join('')}</div>
+    <div id="g-itens" hidden>
+      <div id="g-itl"></div>
+      <button type="button" class="btn" id="g-it-mais">＋ Item</button>
+      <label class="chk-l"><input type="checkbox" name="servico" ${x.servico ? 'checked' : ''}> 10% de serviço</label>
+      <label>Gorjeta ou extra <small>(opcional, dividido na proporção)</small></label><input name="extra" inputmode="decimal" placeholder="R$ 0,00" value="${x.extra ? String(x.extra).replace('.', ',') : ''}">
+    </div>
     <div class="aviso" id="g-prev"></div>
+    ${base ? `<label class="chk-l"><input type="checkbox" name="repete" ${x.repete ? 'checked' : ''}> 🔁 Repetir todo mês (aluguel, internet da casa)</label>` : '<p class="vazio-txt grp-nota">🔁 Gerado por um gasto que se repete todo mês.</p>'}
     ${botoes(!novo)}
   </form>`);
   const form = $('#f'); let modo = x.modo || 'igual';
+  const rItens = () => {
+    $('#g-itl').innerHTML = itens.map((it, k) => `<div class="grp-item">
+      <div class="grp-item1"><input data-itd="${k}" maxlength="40" placeholder="Item ${k + 1}" value="${esc(it.descricao || '')}"><input data-itv="${k}" inputmode="decimal" placeholder="R$ 0,00" value="${it.valor ? String(it.valor).replace('.', ',') : ''}">${itens.length > 1 ? `<button type="button" class="pg" data-itx="${k}" aria-label="Tirar item">×</button>` : ''}</div>
+      <div class="chips grp-catchips">${todos.map((u) => `<button type="button" class="chip" data-itq="${k}" data-u="${u}" aria-pressed="${it.quem.includes(u)}">${quem(u)}</button>`).join('')}</div></div>`).join('');
+    $$('#g-itl [data-itd]').forEach((i) => i.addEventListener('input', () => { itens[i.dataset.itd].descricao = i.value; }));
+    $$('#g-itl [data-itv]').forEach((i) => i.addEventListener('input', () => { itens[i.dataset.itv].valor = C.parseValor(i.value) || 0; }));
+    $$('#g-itl [data-itx]').forEach((b) => b.addEventListener('click', () => { itens.splice(Number(b.dataset.itx), 1); rItens(); at(); }));
+    $$('#g-itl [data-itq]').forEach((b) => b.addEventListener('click', () => {
+      const it = itens[b.dataset.itq]; const u = b.dataset.u;
+      it.quem = it.quem.includes(u) ? it.quem.filter((y) => y !== u) : [...it.quem, u];
+      b.setAttribute('aria-pressed', String(it.quem.includes(u))); at();
+    }));
+  };
+  rItens();
+  $('#g-it-mais').addEventListener('click', () => { itens.push({ descricao: '', valor: '', quem: [...todos] }); rItens(); at(); });
   // "Acerto em" acompanha o "Pago em" até a pessoa mexer nele (padrão: mesmo dia).
   let acertoMexido = !!x.acertoEm && x.acertoEm !== x.data;
   form.acertoEm.addEventListener('input', () => { acertoMexido = true; });
   form.data.addEventListener('input', () => { if (!acertoMexido) form.acertoEm.value = form.data.value; });
   const ler = () => {
     const f = new FormData(form);
+    if (modo === 'itens') {
+      const r = G.partesPorItens(itens, { servico: f.get('servico') === 'on', extra: C.parseValor(f.get('extra')) || 0 });
+      const valor = r ? r.total : 0;
+      form.valor.value = valor ? valor.toFixed(2).replace('.', ',') : '';
+      const pagadores = f.get('pagou') === '*'
+        ? Object.fromEntries($$('#f [data-pag]').map((i) => [i.dataset.pag, C.parseValor(i.value) || 0]).filter(([, v]) => v > 0))
+        : { [f.get('pagou')]: valor };
+      return { valor, part: r ? Object.keys(r.partes) : [], pesos: {}, pagadores, partes: r ? r.partes : null, itens: r };
+    }
     const valor = C.parseValor(f.get('valor')) || 0;
     const part = $$('#f [data-part]').filter((c) => c.checked).map((c) => c.dataset.part);
     const pesos = Object.fromEntries($$('#f [data-peso]').map((i) => [i.dataset.peso, C.parseValor(i.value) || 0]));
@@ -4351,11 +4398,12 @@ function formGasto(x) {
     $('#g-pags').hidden = new FormData(form).get('pagou') !== '*';
     $$('#g-modo [data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
     $$('#f [data-peso]').forEach((i) => { i.hidden = modo === 'igual'; i.placeholder = modo === 'pct' ? '%' : modo === 'cotas' ? 'cotas' : '0,00'; });
+    $('#g-itens').hidden = modo !== 'itens'; $('#f .grp-parts').hidden = modo === 'itens'; form.valor.readOnly = modo === 'itens';
     const somaPag = C.r2(Object.values(l.pagadores).reduce((t, v) => t + v, 0));
     $('#g-prev').innerHTML = !(l.valor > 0) ? 'Informe o valor.'
       : Math.abs(somaPag - l.valor) > 0.005 ? `<span class="neg">Os pagamentos somam ${fmt(somaPag)}, e o total é ${fmt(l.valor)}.</span>`
-      : !l.partes ? `<span class="neg">${modo === 'pct' ? 'As porcentagens precisam somar 100%.' : modo === 'valor' ? 'Os valores precisam somar o total.' : 'Escolha quem divide.'}</span>`
-      : Object.entries(l.partes).map(([u, v]) => `${quem(u)}: <b>${fmt(v)}</b>`).join(' · ');
+      : !l.partes ? `<span class="neg">${modo === 'pct' ? 'As porcentagens precisam somar 100%.' : modo === 'valor' ? 'Os valores precisam somar o total.' : modo === 'itens' ? 'Informe o valor e quem consumiu cada item.' : 'Escolha quem divide.'}</span>`
+      : (l.itens ? `Itens ${fmt(l.itens.subtotal)}${l.itens.servico ? ` + 10% ${fmt(l.itens.servico)}` : ''}${l.itens.extra ? ` + extra ${fmt(l.itens.extra)}` : ''}<br>` : '') + Object.entries(l.partes).map(([u, v]) => `${quem(u)}: <b>${fmt(v)}</b>`).join(' · ');
     // O que muda de mão para mim, e em que mês pesa.
     const liq = C.r2((l.pagadores[eu] || 0) - ((l.partes || {})[eu] || 0));
     const ac = form.acertoEm.value;
@@ -4374,7 +4422,9 @@ function formGasto(x) {
     if (!l.partes) { toast('Confira a divisão'); return; }
     store.definirGasto(g.id, x.id || store.novoId(), {
       descricao: f.get('descricao').trim(), obs: String(f.get('obs') || '').trim(), valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
-      pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
+      pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' || modo === 'itens' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
+      ...(modo === 'itens' ? { itens: itens.filter((i) => Number(i.valor) > 0 && i.quem.length).map((i) => ({ descricao: String(i.descricao || '').trim(), valor: C.r2(Number(i.valor)), quem: i.quem })), servico: f.get('servico') === 'on', extra: C.parseValor(f.get('extra')) || 0 } : {}),
+      ...(base ? { repete: f.get('repete') === 'on', ...(x.repete && f.get('repete') !== 'on' ? { ateYm: C.hojeISO().slice(0, 7) } : {}) } : { recDe: x.recDe }),
       criadoPor: x.criadoPor || eu, criadoEm: x.criadoEm || Date.now(), ...(novo ? {} : { editadoPor: eu }),
       ...(x.autor ? { autor: x.autor } : {}), ...(x.migrado ? { migrado: true } : {}),
     });

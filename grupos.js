@@ -243,3 +243,50 @@ export function minhaParteRelatorio(g, eu) {
   if (!g.acertoEm) return parte;
   return real(Math.min(cent(parte), cent((g.pagadores || {})[eu])));
 }
+
+// D5: conta por itens (restaurante). Cada item é dividido igual entre quem consumiu; serviço (10%) e gorjeta/extra
+// entram na proporção do que cada um consumiu. Centavos: a sobra vai para quem consumiu mais.
+// itens: [{ descricao, valor, quem: [uid] }]; devolve { subtotal, servico, extra, total, partes } ou null.
+export function partesPorItens(itens, { servico = false, extra = 0 } = {}) {
+  const sub = {};
+  const validos = (itens || []).filter((i) => cent(i.valor) > 0 && (i.quem || []).length);
+  if (!validos.length) return null;
+  validos.forEach((i) => {
+    const c = cent(i.valor); const q = [...new Set(i.quem)];
+    const base = Math.floor(c / q.length); let resto = c - base * q.length;
+    q.forEach((u) => { sub[u] = (sub[u] || 0) + base + (resto-- > 0 ? 1 : 0); });
+  });
+  const subtotal = Object.values(sub).reduce((t, c) => t + c, 0);
+  const add = Math.round(servico ? subtotal * 0.1 : 0) + Math.max(0, cent(extra));
+  const us = Object.keys(sub).sort((a, b) => sub[b] - sub[a]);
+  const out = Object.fromEntries(us.map((u) => [u, sub[u] + Math.floor((add * sub[u]) / subtotal)]));
+  let resto = subtotal + add - Object.values(out).reduce((t, c) => t + c, 0);
+  for (let i = 0; resto > 0; i = (i + 1) % us.length) { out[us[i]]++; resto--; }
+  return {
+    subtotal: real(subtotal), servico: real(Math.round(servico ? subtotal * 0.1 : 0)), extra: real(Math.max(0, cent(extra))),
+    total: real(subtotal + add), partes: Object.fromEntries(Object.entries(out).map(([u, c]) => [u, real(c)])),
+  };
+}
+
+// D5: gasto que se repete todo mês no grupo (aluguel, internet da casa). Devolve as cópias que faltam até `ateYm`,
+// com id fixo {base}_{AAAA-MM} (quem abrir primeiro gera; a outra pessoa grava o mesmo documento).
+export function recorrenciasFaltando(gastos, ateYm) {
+  const ids = new Set(gastos.map((g) => g.id));
+  const out = [];
+  gastos.filter((g) => g.repete && !g.recDe && g.data).forEach((g) => {
+    const dia = Number(g.data.slice(8, 10));
+    let [a, m] = g.data.slice(0, 7).split('-').map(Number);
+    for (let k = 0; k < 36; k++) {
+      m++; if (m > 12) { m = 1; a++; }
+      const ym = `${a}-${String(m).padStart(2, '0')}`;
+      if (ym > ateYm || (g.ateYm && ym > g.ateYm)) break;
+      const id = `${g.id}_${ym}`;
+      if (ids.has(id)) continue;
+      const ult = new Date(a, m, 0).getDate();
+      const data = `${ym}-${String(Math.min(dia, ult)).padStart(2, '0')}`;
+      const { id: _i, repete: _r, ateYm: _a, ...resto } = g;
+      out.push([id, { ...resto, data, acertoEm: data, recDe: g.id, criadoEm: Date.now() }]);
+    }
+  });
+  return out;
+}

@@ -1286,3 +1286,11 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .grp-fech summary::-webkit-details-marker { display: none; }
 .grp-fech summary h3::after { content: ' ↓'; color: var(--faint); }
 .grp-fech[open] summary h3::after { content: ' ↑'; }
+/* D5: conta por itens */
+.grp-item { padding: 10px 0; border-top: 1px solid var(--line); }
+.grp-item:first-child { border-top: 0; }
+.grp-item1 { display: flex; gap: 8px; align-items: center; }
+.grp-item1 input:first-child { flex: 1; min-width: 0; }
+.grp-item1 input[data-itv] { width: 110px; flex: none; text-align: right; }
+.grp-item .chips { margin-top: 8px; }
+#g-it-mais { width: 100%; margin-top: 8px; }
