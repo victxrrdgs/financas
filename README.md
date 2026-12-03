@@ -24,6 +24,7 @@ Os dados ficam no Firebase (Firestore), sincronizados entre computador e celular
 - Financiamentos (veículo, seguro) como parcelas do mês, fora do plano de dívidas
 - Fechamento do mês: nos 10 primeiros dias, guarda a sobra numa meta e ajusta orçamentos
 - Dividir contas com outra pessoa (cada um vê o que deve)
+- **Radar de assinaturas** (Planejar): acha o que cobra todo mês nos lançamentos, no cartão e no Open Finance, mostra a linha do tempo do ano, o total por ano e avisa quando o valor sobe
 - Testes das regras: `node --test tests/`
 
 ## Segurança

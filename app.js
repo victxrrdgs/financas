@@ -1,22 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.20';
-import * as C from './calc.js?v=5.20';
-import * as P from './planos.js?v=5.20';
-import * as L from './lock.js?v=5.20';
-import { interpretar, marcar } from './parser.js?v=5.20';
-import { icone, vigiarEmojis } from './icons.js?v=5.20';
-import * as H from './hoje.js?v=5.20';
-import * as F from './folego.js?v=5.20';
-import * as V from './dividas.js?v=5.20';
-import * as U from './ui.js?v=5.20';
-import * as G from './grupos.js?v=5.20';
-import * as K from './caixa.js?v=5.20';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.20';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.20';
-import * as A from './ajuda.js?v=5.20';
-import * as CX from './caixinhas.js?v=5.20';
-import * as FE from './fechamento.js?v=5.20';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.21';
+import * as C from './calc.js?v=5.21';
+import * as P from './planos.js?v=5.21';
+import * as L from './lock.js?v=5.21';
+import { interpretar, marcar } from './parser.js?v=5.21';
+import { icone, vigiarEmojis } from './icons.js?v=5.21';
+import * as H from './hoje.js?v=5.21';
+import * as F from './folego.js?v=5.21';
+import * as V from './dividas.js?v=5.21';
+import * as U from './ui.js?v=5.21';
+import * as G from './grupos.js?v=5.21';
+import * as K from './caixa.js?v=5.21';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.21';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.21';
+import * as A from './ajuda.js?v=5.21';
+import * as CX from './caixinhas.js?v=5.21';
+import * as FE from './fechamento.js?v=5.21';
+import * as AS from './assinaturas.js?v=5.21';
 
-const VERSAO = '5.20';
+const VERSAO = '5.21';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -219,12 +220,12 @@ function render() {
   topoMes();
   $('#avatar').classList.toggle('ativo', tela === 'conta');
   // Subtelas acendem a aba de onde se chega nelas (Hoje, Movimentos, Planejar, Mais). Fluxo e Dívidas moram em Planejar.
-  const aba = { caixa: 'inicio', regras: 'mais', dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
+  const aba = { caixa: 'inicio', regras: 'mais', assinaturas: 'planejar', dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   seloMovimentos();
   if (tela !== 'inicio' && bvSessao) bvSessao = false;
   const el = $('#conteudo');
-  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras, openfinance: telaOF }[tela]();
+  const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras, openfinance: telaOF, assinaturas: telaAssinaturas }[tela]();
   el.innerHTML = html;
   // Animações de entrada só na troca de tela (ou na 1ª abertura), nunca a cada atualização dos dados.
   if (entrar) {
@@ -765,6 +766,8 @@ function itensPendentes(r, p, rc) {
   C.orcamentosMes(D, ym).filter((o) => o.pct >= 90).forEach((o) => {
     l.push({ cor: o.pct >= 100 ? 'red' : 'amber', t: `Orçamento de ${o.categoria}`, s: `${o.pct}% usado`, v: o.gasto, acao: 'data-a="ir" data-id="planejar"' });
   });
+  // Radar de assinaturas: aviso de aumento até abrir o radar.
+  try { AS.avisosNovos(asRadar(), prefs().radarVistos).forEach((a) => l.push({ cor: 'amber', t: `${a.nome} ficou mais cara`, s: `De ${fmt(a.aumento.de)} para ${fmt(a.aumento.para)} · +${fmt(a.aumento.porAno)}/ano`, v: a.aumento.para, acao: 'data-a="ir" data-id="assinaturas"' })); } catch (e) { /* radar não pode quebrar a Hoje */ }
   // Quando o destaque já mostra "Falta dinheiro", o item repetido sai da lista.
   if (p.min.s < 0 && !(p.podeGastar <= 0 && (!p.prox || p.min.d <= p.prox.d))) l.push({ cor: 'red', t: 'Saldo previsto negativo', s: `Chega a ${fmt(p.min.s)} em ${C.dataBR(p.min.d)}`, acao: 'data-a="ir" data-id="fluxo"' });
   // Módulos ativos entram só quando têm algo a dizer (item 09).
@@ -1130,6 +1133,7 @@ function telaPlanejar() {
     <button class="card g pl-card" data-a="pl-orc"><span class="pl-h"><span>Orçamentos</span></span>
       <span class="pl-num">${orc.length ? `${perto} de ${orc.length}` : '—'}</span><span class="pl-nota ${perto ? 'warn' : ''}">${orc.length ? (perto ? 'perto do limite' : 'tudo dentro') : 'nenhum ainda'}</span></button>
   </div>
+  ${asCardPlanejar()}
   ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Caixinhas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
 
   <div class="sec" id="pl-orcamentos">
@@ -1371,6 +1375,92 @@ function telaMais() {
   return `<div class="mais-topo"><span class="avatar mais-av">${avatarHTML()}</span><div><div class="mais-nome">${esc(nome)}</div><div class="mais-sync">${esc(syncStatus || 'Sincronizado')}</div></div></div>
   <nav class="list g mais" aria-label="Mais opções">${itens.map(([t, d, i, a]) => `<button class="row" ${a}>
     <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">→</span></button>`).join('')}</nav>`;
+}
+
+// ----- Radar de assinaturas (Fase 6, v5.21): cobranças que se repetem todo mês, linha do tempo do ano e aviso de aumento -----
+// A conta fica em assinaturas.js. "Não é assinatura" guarda a chave em prefs.radarOcultas; aviso visto em prefs.radarVistos.
+let asAno = null;
+const asRadar = (ano) => AS.radar(D, { hoje: C.hojeISO(), ano: ano || Number(C.hojeISO().slice(0, 4)), ocultas: prefs().radarOcultas || [] });
+const asMesNome = (m) => C.nomeMes(m).toLowerCase();
+
+function asCardPlanejar() {
+  const r = asRadar();
+  const ativas = r.lista.filter((a) => a.ativa).length;
+  const novos = AS.avisosNovos(r, prefs().radarVistos);
+  const nota = novos.length ? `<span class="pl-nota warn">${novos.length === 1 ? `${esc(novos[0].nome)} ficou mais cara` : `${novos.length} ficaram mais caras`}</span>`
+    : `<span class="pl-nota">${ativas ? `${plural(ativas, 'ativa', 'ativas')} · ${fmt(r.porMes)}/mês` : 'Nenhuma achada ainda'}</span>`;
+  return `<button class="card g pl-card" data-a="ir" data-id="assinaturas">
+    <span class="pl-h"><span>Radar de assinaturas</span><span>→</span></span>
+    <span class="pl-num">${fmt(r.porAno)}<small class="as-suf"> por ano</small></span>${nota}</button>`;
+}
+
+function telaAssinaturas() {
+  const ano = asAno || Number(C.hojeISO().slice(0, 4));
+  const r = asRadar(ano);
+  const hoje = C.hojeISO();
+  // Abrir o radar conta como ter visto os avisos de aumento.
+  const vistos = prefs().radarVistos || {};
+  if (AS.avisosNovos(r, vistos).length) setTimeout(() => salvarPrefs({ radarVistos: { ...vistos, ...Object.fromEntries(r.aumentos.map((a) => [a.chave, a.aumento.para])) } }), 0);
+  const ativas = r.lista.filter((a) => a.ativa);
+  const paradas = r.lista.filter((a) => !a.ativa);
+  if (!r.lista.length) {
+    return `${subTopo('Planejar · Assinaturas')}
+    <div class="hero2"><span class="h2-lbl">Radar de assinaturas</span><span class="h2-linha"><span class="hero-val">${fmt(0)}</span></span>
+    <span class="h2-sub">Nada se repete todo mês por enquanto. O radar procura nos seus lançamentos, no cartão e no Open Finance o que cobra todo mês com valor parecido (2 meses para Netflix, Spotify e afins; 3 meses para o resto).</span></div>
+    <div class="vazio g"><span class="big">📡</span>Tem uma assinatura no cartão? Cadastre como compra marcando "repetir todo mês" e ela aparece aqui.${vazioBtn('Nova compra no cartão', 'nova-compra')}</div>`;
+  }
+  const avisos = r.aumentos.map((a) => `<button class="as-aviso rise" style="--d:150ms" data-a="as-ver" data-id="${esc(a.chave)}">
+    <span class="as-av-ic" aria-hidden="true">↑</span>
+    <span class="info"><span class="t">${esc(a.nome)} ficou mais cara</span><span class="m">de ${fmt(a.aumento.de)} para ${fmt(a.aumento.para)} em ${asMesNome(a.aumento.ym)} (+${a.aumento.pct}%) · ${fmt(a.aumento.porAno)} a mais por ano</span></span></button>`).join('');
+  const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${C.pad(i + 1)}`);
+  const ymH = hoje.slice(0, 7);
+  const cab = `<div class="as-linha as-cab" aria-hidden="true"><span></span><span class="as-cel">${meses.map((m) => `<i class="${m === ymH ? 'agora' : ''}">${C.nomeMes(m, true).slice(0, 1)}</i>`).join('')}</span></div>`;
+  const linha = (a, k) => {
+    const l = AS.linhaDoAno(a, ano, hoje);
+    const pagos = l.filter((c) => c.estado === 'pago' || c.estado === 'subiu').length;
+    const prev = l.filter((c) => c.estado === 'previsto').length;
+    const rot = `${a.nome}: ${fmt(a.valor)} por mês. ${plural(pagos, 'cobrança', 'cobranças')} em ${ano}${prev ? `, ${plural(prev, 'prevista', 'previstas')}` : ''}${a.aumento ? `. Subiu em ${asMesNome(a.aumento.ym)}` : ''}`;
+    return `<button class="as-linha ${a.ativa ? '' : 'parada'}" data-a="as-ver" data-id="${esc(a.chave)}" aria-label="${esc(rot)}">
+      <span class="as-nome"><b>${esc(a.nome)}</b><small>${a.ativa ? `${fmt(a.valor)}/mês` : `parou em ${asMesNome(Object.keys(a.meses).at(-1))}`}</small></span>
+      <span class="as-cel" aria-hidden="true">${l.map((c, i) => `<i class="${c.estado} ${c.estado ? 'pop' : ''}" style="--d:${300 + k * 60 + i * 25}ms"></i>`).join('')}</span></button>`;
+  };
+  const pagoAnoTxt = ano === Number(hoje.slice(0, 4)) ? `já foram ${fmt(r.pagoAno)} em ${ano}` : `${fmt(r.pagoAno)} pagos em ${ano}`;
+  return `${subTopo('Planejar · Assinaturas')}
+  <div class="hero2">
+    <span class="h2-lbl">Assinaturas custam por ano</span>
+    <span class="h2-linha"><span class="hero-val" data-count="${r.porAno}">${fmt(r.porAno)}</span></span>
+    <span class="h2-sub">${plural(ativas.length, 'ativa', 'ativas')} · ${fmt(r.porMes)} por mês · ${pagoAnoTxt}</span>
+  </div>
+  ${avisos}
+  <section class="card g as-tempo">
+    <div class="ano-nav"><button class="ico g" data-a="as-ano" data-id="${ano - 1}" aria-label="Ano anterior">‹</button><b>${ano}</b><button class="ico g" data-a="as-ano" data-id="${ano + 1}" aria-label="Próximo ano">›</button></div>
+    ${cab}
+    ${ativas.map(linha).join('')}
+    ${paradas.length ? `<div class="cap as-sep">Paradas</div>${paradas.map((a, k) => linha(a, ativas.length + k)).join('')}` : ''}
+    <div class="as-leg" aria-hidden="true"><span><i class="pago"></i>cobrou</span><span><i class="previsto"></i>vai cobrar</span><span><i class="subiu"></i>subiu</span></div>
+  </section>
+  <p class="rodape">O radar acha o que se repete todo mês com valor parecido nos lançamentos, no cartão e no Open Finance. Toque numa linha para ver os meses ou tirar do radar.</p>`;
+}
+
+function asVer(k) {
+  const r = asRadar(asAno);
+  const a = r.lista.find((x) => x.chave === k); if (!a) return;
+  const ms = Object.entries(a.meses).reverse().slice(0, 12);
+  abrirModal(a.nome, `<div class="as-det">
+    <div class="as-det-top"><div><span class="cap">Por mês</span><b>${fmt(a.valor)}</b></div><div><span class="cap">Por ano</span><b>${fmt(C.r2(a.valor * 12))}</b></div></div>
+    ${a.aumento ? `<div class="aviso as-det-av">Subiu de ${fmt(a.aumento.de)} para ${fmt(a.aumento.para)} em ${asMesNome(a.aumento.ym)} de ${a.aumento.ym.slice(0, 4)} (+${a.aumento.pct}%).</div>` : ''}
+    <div class="as-det-l"><span>${a.ativa ? 'Próxima cobrança' : 'Situação'}</span><span>${a.ativa ? (a.proxima ? `${C.dataBR(a.proxima)} (todo dia ${a.dia})` : '—') : 'Parou de cobrar'}</span></div>
+    <div class="as-det-l"><span>Achada em</span><span>${a.fontes.map(esc).join(', ')}</span></div>
+    ${ms.length ? `<div class="cap" style="margin-top:14px">Cobranças</div>${ms.map(([m, v]) => `<div class="as-det-l"><span>${fgCap(C.nomeMes(m).toLowerCase())} de ${m.slice(0, 4)}</span><span>${fmt(v)}</span></div>`).join('')}` : ''}
+    <div class="acoes"><button type="button" class="btn" data-a="as-ocultar" data-id="${esc(a.chave)}">Não é assinatura</button></div>
+  </div>`);
+}
+
+function asOcultar(k) {
+  const antes = prefs().radarOcultas || [];
+  salvarPrefs({ radarOcultas: [...new Set([...antes, k])] });
+  fecharModal();
+  toast('Tirado do radar', () => salvarPrefs({ radarOcultas: antes }));
 }
 
 // ----- Caixa de entrada (v5.2): gastos lidos das notificações, ainda não confirmados no Telegram -----
@@ -2571,7 +2661,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.20');
+    const X = await import('./planilha.js?v=5.21');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4104,6 +4194,9 @@ const ACOES = {
     salvarPrefs({ iaDesligada: off });
     toast(off ? 'Insights com IA desligados. Nada mais vai para o Gemini.' : 'Insights com IA ligados');
   },
+  'as-ver': (id) => asVer(id),
+  'as-ocultar': (id) => asOcultar(id),
+  'as-ano': (id) => { asAno = Number(id); entrar = true; render(); },
   'cx-ok': (id) => cxConfirmar(id),
   'cx-ign': (id) => cxIgnorar(id),
   'cx-todos': () => cxConfirmarTodos(),

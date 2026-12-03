@@ -1214,3 +1214,41 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 @media (prefers-reduced-motion: reduce) { .retro-card { animation: none; } }
 
 .tr-nota { margin: 8px 4px 0; color: var(--faint); font-size: var(--fs-r); }
+
+/* ----- Radar de assinaturas (Fase 6, v5.21) ----- */
+.pl-nota.warn { color: var(--amber); }
+.as-suf { font-size: var(--fs-r); font-weight: var(--fw-r); letter-spacing: 0; color: var(--muted); }
+.as-aviso { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 12px; padding: 14px 16px; border-radius: var(--r); background: rgba(255, 199, 90, .1); border: 1px solid rgba(255, 199, 90, .35); text-align: left; }
+.as-aviso .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.as-aviso .t { font-size: var(--fs-tx); font-weight: 500; }
+.as-aviso .m { font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--text-2); }
+.as-av-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--amber); color: var(--bg); font-weight: 600; }
+.as-tempo { margin-top: 14px; padding: 12px 14px 14px; border-radius: var(--r); }
+.as-linha { display: grid; grid-template-columns: minmax(0, 7.5rem) 1fr; align-items: center; gap: 10px; width: 100%; min-height: 48px; text-align: left; border-top: 1px solid var(--line); }
+.as-cab { min-height: 20px; border-top: 0; }
+.as-nome { display: flex; flex-direction: column; min-width: 0; }
+.as-nome b { font-weight: 500; font-size: var(--fs-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-nome small { font-size: var(--fs-r); color: var(--muted); }
+.as-cel { display: grid; grid-template-columns: repeat(12, 1fr); justify-items: center; align-items: center; }
+.as-cel i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--line-hi); }
+.as-cab .as-cel i { width: auto; height: auto; background: none; font: var(--fw-r) var(--fs-r) Geist, sans-serif; font-style: normal; color: var(--faint); text-transform: uppercase; }
+.as-cab .as-cel i.agora { color: var(--text); }
+.as-cel i.pago { background: var(--text); }
+.as-cel i.subiu { background: var(--amber); box-shadow: 0 0 0 3px rgba(255, 199, 90, .25); }
+.as-cel i.previsto { background: transparent; border: 1.5px solid var(--muted); }
+.as-linha.parada .as-nome b { color: var(--muted); }
+.as-linha.parada .as-cel i.pago { background: var(--faint); }
+.as-sep { margin: 14px 0 4px; }
+.as-leg { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-r); color: var(--muted); }
+.as-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.as-leg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.as-leg i.pago { background: var(--text); }
+.as-leg i.previsto { border: 1.5px solid var(--muted); }
+.as-leg i.subiu { background: var(--amber); }
+.as-det-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.as-det-top > div { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-sm); background: rgba(255, 255, 255, .05); }
+.as-det-top b { font-size: var(--fs-st); font-weight: var(--fw-st); }
+.as-det-av { color: var(--amber); }
+.as-det-l { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--fs-tx); }
+.as-det-l span:first-child { color: var(--text-2); }
+.as-det .acoes { margin-top: 16px; }
