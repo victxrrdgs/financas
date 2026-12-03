@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.14';
-import * as C from './calc.js?v=5.14';
-import * as P from './planos.js?v=5.14';
-import * as L from './lock.js?v=5.14';
-import { interpretar, marcar } from './parser.js?v=5.14';
-import { icone, vigiarEmojis } from './icons.js?v=5.14';
-import * as H from './hoje.js?v=5.14';
-import * as F from './folego.js?v=5.14';
-import * as V from './dividas.js?v=5.14';
-import * as U from './ui.js?v=5.14';
-import * as G from './grupos.js?v=5.14';
-import * as K from './caixa.js?v=5.14';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.14';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.14';
-import * as A from './ajuda.js?v=5.14';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.15';
+import * as C from './calc.js?v=5.15';
+import * as P from './planos.js?v=5.15';
+import * as L from './lock.js?v=5.15';
+import { interpretar, marcar } from './parser.js?v=5.15';
+import { icone, vigiarEmojis } from './icons.js?v=5.15';
+import * as H from './hoje.js?v=5.15';
+import * as F from './folego.js?v=5.15';
+import * as V from './dividas.js?v=5.15';
+import * as U from './ui.js?v=5.15';
+import * as G from './grupos.js?v=5.15';
+import * as K from './caixa.js?v=5.15';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.15';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.15';
+import * as A from './ajuda.js?v=5.15';
 
-const VERSAO = '5.14';
+const VERSAO = '5.15';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2181,7 +2181,7 @@ function telaConta() {
   </div>
 
   <div class="sec"><div class="sec-h"><h3>Segurança</h3></div><div class="list g">
-    ${linhaConta('cfg-bloqueio', '🔒', '#a78bfa', 'Bloqueio do app', seta(lk ? (lk.credId ? 'PIN + biometria' : 'PIN') : 'Desligado'))}
+    ${linhaConta('cfg-bloqueio', '🔒', '#a78bfa', 'Bloqueio do app', seta(lk ? (bioOk(lk) ? 'PIN + biometria' : 'PIN') : 'Desligado'))}
     ${lk ? linhaConta('cfg-tempo', '⏱️', '#60a5fa', 'Bloquear', seta(tempo)) : ''}
     ${linhaConta('cfg-ocultar', '👁️', '#22d3ee', 'Ocultar valores ao abrir', `<span class="sw ${ocAbrir ? 'on' : ''}"></span>`)}
     <a class="row clic" href="https://myaccount.google.com/security" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">
@@ -2324,34 +2324,60 @@ function desenharPin() {
   const n = L.config()?.pinLen || 4;
   $('#pin-dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < pinDigitado.length ? 'on' : ''}"></i>`).join('');
 }
+const bioOk = (c) => L.bioValida(c, location.hostname);
+let esperaTimer = null;
+// Mostra quanto falta quando errou o PIN demais; devolve true enquanto estiver esperando.
+function mostrarEspera() {
+  clearTimeout(esperaTimer);
+  const falta = L.tentativas().ate - Date.now();
+  if (falta <= 0) return false;
+  const s = Math.ceil(falta / 1000);
+  $('#lock-msg').textContent = `Muitas tentativas. Tente de novo em ${s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`}${bioOk(L.config()) ? ' ou use a biometria' : ''}`;
+  esperaTimer = setTimeout(() => { if (!mostrarEspera() && document.body.classList.contains('travado')) msgTrava(); }, Math.min(falta, 1000));
+  return true;
+}
+function msgTrava() {
+  const c = L.config();
+  $('#lock-msg').textContent = bioOk(c) ? 'Use a biometria ou digite seu PIN'
+    : c.credId ? 'Digite seu PIN (reative a biometria no Perfil)' : 'Digite seu PIN';
+}
 function travar() {
   const c = L.config(); if (!c) return;
+  const ja = document.body.classList.contains('travado');
   pinDigitado = ''; desenharPin();
-  $('#lock-msg').textContent = c.credId ? 'Use a biometria ou digite seu PIN' : 'Digite seu PIN';
-  $('#pin-bio').style.visibility = c.credId ? 'visible' : 'hidden';
+  if (!mostrarEspera()) msgTrava();
+  $('#pin-bio').style.visibility = bioOk(c) ? 'visible' : 'hidden';
   document.body.classList.add('travado');
   $('#lock').classList.remove('hidden');
   fecharModal();
-  if (c.credId) tentarBio(true);
+  // Com o app em segundo plano o navegador recusa a biometria: tenta quando ele volta.
+  if (bioOk(c) && !document.hidden && !ja) tentarBio(true);
 }
 function destravar() {
+  clearTimeout(esperaTimer);
   document.body.classList.remove('travado');
   $('#lock').classList.add('hidden');
   pinDigitado = '';
 }
+// Alguns celulares mandam o app para segundo plano enquanto pedem a digital: não travar de novo por isso.
+let bioEmCurso = false;
 async function tentarBio(auto) {
+  if (bioEmCurso) return;
+  bioEmCurso = true;
   try { if (await L.verificarBio()) destravar(); } catch (e) { if (!auto) $('#lock-msg').textContent = 'Biometria não confirmada. Use o PIN.'; }
+  setTimeout(() => { bioEmCurso = false; }, 800);
 }
 async function teclaPin(k) {
   const c = L.config(); if (!c) return;
   if (k === 'bio') { tentarBio(false); return; }
   if (k === 'del') { pinDigitado = pinDigitado.slice(0, -1); desenharPin(); return; }
+  if (mostrarEspera()) { pinDigitado = ''; desenharPin(); return; }
   if (pinDigitado.length >= c.pinLen) return;
   pinDigitado += k; desenharPin();
   if (pinDigitado.length < c.pinLen) return;
   if (await L.conferePin(pinDigitado)) { destravar(); return; }
   const d = $('#pin-dots'); d.classList.remove('erro'); void d.offsetWidth; d.classList.add('erro');
-  $('#lock-msg').textContent = 'PIN incorreto';
+  if (!mostrarEspera()) { const n = L.tentativas().n; $('#lock-msg').textContent = n >= 3 ? `PIN incorreto · ${5 - n} ${5 - n === 1 ? 'tentativa' : 'tentativas'} antes de esperar` : 'PIN incorreto'; }
   pinDigitado = ''; setTimeout(desenharPin, 400);
 }
 
@@ -2371,7 +2397,7 @@ function formNovoPin(titulo, aoSalvar) {
     if (p1 !== p2) { toast('Os PINs não conferem'); return; }
     const cfg = { ...(await L.criarPin(p1)), minutos: L.config()?.minutos ?? 1 };
     if (f.get('bio') === 'on') {
-      try { cfg.credId = await L.criarBio(usuario.email || usuario.displayName); } catch (e) { toast('Biometria não ativada; ficou só o PIN'); }
+      try { Object.assign(cfg, await L.criarBio(usuario.email || usuario.displayName)); } catch (e) { toast('Biometria não ativada; ficou só o PIN'); }
     }
     aoSalvar(cfg);
   });
@@ -2384,24 +2410,24 @@ function configBloqueio() {
     return;
   }
   abrirModal('Bloqueio do app', `<form id="f">
-    <div class="aviso" style="margin-top:4px">Ativo neste aparelho: <b>${c.credId ? 'PIN + biometria' : 'PIN'}</b>. Confirme seu PIN atual para alterar.</div>
+    <div class="aviso" style="margin-top:4px">Ativo neste aparelho: <b>${bioOk(c) ? 'PIN + biometria' : 'PIN'}</b>. Confirme seu PIN atual para alterar.</div>
     <label>PIN atual</label><input name="pin" class="pin-in" type="password" inputmode="numeric" maxlength="6" required autocomplete="off">
     <div class="acoes" style="flex-direction:column">
       <button type="button" class="btn" data-op="trocar">Trocar PIN</button>
-      <button type="button" class="btn" data-op="bio">${c.credId ? 'Remover biometria' : 'Ativar biometria'}</button>
+      <button type="button" class="btn" data-op="bio">${bioOk(c) ? 'Remover biometria' : 'Ativar biometria'}</button>
       <button type="button" class="btn danger" data-op="off">Desligar bloqueio</button>
     </div></form>`);
   $$('#modal-corpo [data-op]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await L.conferePin($('#f [name=pin]').value))) { toast('PIN incorreto'); return; }
+    if (!(await L.conferePin($('#f [name=pin]').value))) { erroCampo($('#f [name=pin]'), L.tentativas().ate > Date.now() ? 'Muitas tentativas. Espere um pouco.' : 'PIN incorreto'); return; }
     const op = b.dataset.op;
     if (op === 'off') { L.salvar(null); fecharModal(); render(); toast('Bloqueio desligado'); }
     if (op === 'trocar') formNovoPin('Trocar PIN', (cfg) => { L.salvar(cfg); fecharModal(); render(); toast('PIN alterado'); });
     if (op === 'bio') {
       const novo = { ...c };
-      if (c.credId) delete novo.credId;
+      if (bioOk(c)) { delete novo.credId; delete novo.rpId; }
       else {
         if (!(await L.bioDisponivel())) { toast('Este aparelho não tem biometria disponível'); return; }
-        try { novo.credId = await L.criarBio(usuario.email || usuario.displayName); } catch (e) { toast('Biometria não ativada'); return; }
+        try { Object.assign(novo, await L.criarBio(usuario.email || usuario.displayName)); } catch (e) { toast('Biometria não ativada'); return; }
       }
       L.salvar(novo); fecharModal(); render(); toast(novo.credId ? 'Biometria ativada' : 'Biometria removida');
     }
@@ -2410,7 +2436,7 @@ function configBloqueio() {
 
 function configTempo() {
   const c = L.config(); if (!c) return;
-  const ops = [[0, 'Na hora'], [1, '1 min'], [5, '5 min'], [15, '15 min']];
+  const ops = [[0, 'Na hora'], [1, '1 min'], [5, '5 min'], [15, '15 min'], [30, '30 min']];
   abrirModal('Bloquear o app', `<form id="f">
     <label>Pedir PIN/biometria depois que o app ficar em segundo plano por</label>
     <div class="seg">${ops.map(([v, t]) => `<label><input type="radio" name="m" value="${v}" ${(c.minutos ?? 1) === v ? 'checked' : ''}>${t}</label>`).join('')}</div>
@@ -2437,7 +2463,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.14');
+    const X = await import('./planilha.js?v=5.15');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4262,9 +4288,14 @@ function ligarEventos() {
   document.addEventListener('visibilitychange', () => {
     const c = L.config();
     if (!c || !usuario) return;
-    if (document.hidden) escondidoEm = Date.now();
+    // "Na hora": trava já ao sair, para a tela de apps recentes não mostrar os valores.
+    if (document.hidden) { if (bioEmCurso) return; escondidoEm = Date.now(); if ((c.minutos ?? 1) === 0) travar(); }
+    else if (document.body.classList.contains('travado')) { if (bioOk(c) && !mostrarEspera()) tentarBio(true); }
+    else if (bioEmCurso) return;
     else if (escondidoEm && Date.now() - escondidoEm >= (c.minutos ?? 1) * 60000) travar();
   });
+  // Voltar pelo histórico (bfcache) também pede a trava.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && L.config() && usuario) travar(); });
 
   $('#modal-fechar').addEventListener('click', fecharModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') fecharModal(); });

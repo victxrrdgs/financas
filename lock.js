@@ -3,8 +3,13 @@
 // É uma trava de conveniência contra quem pegar o celular desbloqueado, não criptografia dos dados.
 
 const KEY = 'fin-lock';
+const ERROS = 'fin-lock-erros';
+const ITER = 150000;
 export const config = () => JSON.parse(localStorage.getItem(KEY) || 'null');
-export const salvar = (c) => (c ? localStorage.setItem(KEY, JSON.stringify(c)) : localStorage.removeItem(KEY));
+export const salvar = (c) => {
+  if (c) localStorage.setItem(KEY, JSON.stringify(c));
+  else { localStorage.removeItem(KEY); localStorage.removeItem(ERROS); }
+};
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -18,19 +23,42 @@ export async function bioDisponivel() {
   }
 }
 
-export async function hashPin(pin, salt) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`));
-  return b64(d);
+// Biometria vale só no endereço em que foi cadastrada (a passkey fica presa ao domínio).
+export const bioValida = (c, host) => !!(c && c.credId && (!c.rpId || c.rpId === host));
+
+// v2: PBKDF2 com sal por aparelho. Sem `v`: SHA-256 simples das versões antigas (ainda aceito).
+export async function hashPin(pin, salt, v = 2) {
+  const txt = new TextEncoder().encode(`${salt}:${pin}`);
+  if (v !== 2) return b64(await crypto.subtle.digest('SHA-256', txt));
+  const k = await crypto.subtle.importKey('raw', txt, 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: ITER }, k, 256));
 }
 
 export async function criarPin(pin) {
   const salt = b64(rnd(16));
-  return { salt, pinHash: await hashPin(pin, salt), pinLen: pin.length };
+  return { v: 2, salt, pinHash: await hashPin(pin, salt, 2), pinLen: pin.length };
 }
 
-export async function conferePin(pin) {
+// Espera (ms) depois de `n` PINs errados seguidos: 5 livres, depois 30 s dobrando até 15 min.
+export const espera = (n) => (n < 5 ? 0 : Math.min(30000 * 2 ** (n - 5), 900000));
+
+export function tentativas() {
+  try { return JSON.parse(localStorage.getItem(ERROS)) || { n: 0, ate: 0 }; } catch (e) { return { n: 0, ate: 0 }; }
+}
+
+export async function conferePin(pin, agora = Date.now()) {
   const c = config();
-  return !!c && (await hashPin(pin, c.salt)) === c.pinHash;
+  if (!c || tentativas().ate > agora) return false;
+  const ok = (await hashPin(pin, c.salt, c.v || 1)) === c.pinHash;
+  if (ok) {
+    localStorage.removeItem(ERROS);
+    // Atualiza PIN antigo para o formato novo na primeira vez que acerta.
+    if (c.v !== 2) salvar({ ...c, ...(await criarPin(pin)) });
+  } else {
+    const n = tentativas().n + 1;
+    localStorage.setItem(ERROS, JSON.stringify({ n, ate: agora + espera(n) }));
+  }
+  return ok;
 }
 
 export async function criarBio(nome) {
@@ -45,12 +73,12 @@ export async function criarBio(nome) {
       attestation: 'none',
     },
   });
-  return b64(cred.rawId);
+  return { credId: b64(cred.rawId), rpId: location.hostname };
 }
 
 export async function verificarBio() {
   const c = config();
-  if (!c || !c.credId) return false;
+  if (!bioValida(c, location.hostname)) return false;
   await navigator.credentials.get({
     publicKey: {
       challenge: rnd(32),
@@ -60,5 +88,6 @@ export async function verificarBio() {
       timeout: 60000,
     },
   });
+  localStorage.removeItem(ERROS);
   return true;
 }
