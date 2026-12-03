@@ -114,13 +114,15 @@ service cloud.firestore {
 
     match /grupos/{gid} {
       function membrosG() { return get(/databases/$(database)/documents/grupos/$(gid)).data.membros; }
+      // Membros + participantes sem conta (convidados, D3): quem pode aparecer num gasto ou acerto.
+      function pessoasG() { return membrosG().concat(get(/databases/$(database)/documents/grupos/$(gid)).data.get('convidados', {}).keys()); }
       function convG() { return get(/databases/$(database)/documents/convitesGrupo/$(request.resource.data.entrouCom)).data; }
       function soMeu(campo) { return request.resource.data[campo].diff(resource.data[campo]).affectedKeys().hasOnly([request.auth.uid]); }
 
       allow read: if request.auth != null && request.auth.uid in resource.data.membros;
       // Criar: sozinho, ou a partir de uma conexão 1:1 (grupo de 2 com as duas pessoas da conexão).
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem', 'tipo'])
+        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem', 'tipo', 'estilo'])
         && (!('tipo' in request.resource.data) || (request.resource.data.tipo == '1:1' && request.resource.data.membros.size() <= 2))
         && request.resource.data.criadoPor == request.auth.uid
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
@@ -132,7 +134,7 @@ service cloud.firestore {
       allow update: if request.auth != null && (
         // Membro: nome do grupo, a própria chave Pix, o próprio nome e o link de leitura.
         (request.auth.uid in resource.data.membros
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'pix', 'nomes', 'publico'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'pix', 'nomes', 'publico', 'convidados', 'estilo', 'inicio', 'fim', 'orcamento', 'padrao', 'encerrado'])
           && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
           && soMeu('pix') && soMeu('nomes'))
         // Sair: tira só a si mesmo.
@@ -155,8 +157,8 @@ service cloud.firestore {
           return request.resource.data.criadoPor == request.auth.uid
             && request.resource.data.valor is number && request.resource.data.valor > 0
             && request.resource.data.pagadores is map && request.resource.data.partes is map
-            && membrosG().hasAll(request.resource.data.pagadores.keys())
-            && membrosG().hasAll(request.resource.data.partes.keys());
+            && pessoasG().hasAll(request.resource.data.pagadores.keys())
+            && pessoasG().hasAll(request.resource.data.partes.keys());
         }
         allow read: if request.auth != null && request.auth.uid in membrosG();
         allow create: if request.auth != null && request.auth.uid in membrosG() && gastoValido();
@@ -165,8 +167,8 @@ service cloud.firestore {
           && request.resource.data.criadoPor == resource.data.criadoPor
           && request.resource.data.valor is number && request.resource.data.valor > 0
           && request.resource.data.pagadores is map && request.resource.data.partes is map
-          && membrosG().hasAll(request.resource.data.pagadores.keys())
-          && membrosG().hasAll(request.resource.data.partes.keys());
+          && pessoasG().hasAll(request.resource.data.pagadores.keys())
+          && pessoasG().hasAll(request.resource.data.partes.keys());
         allow delete: if request.auth != null && request.auth.uid in membrosG();
       }
 
@@ -174,10 +176,19 @@ service cloud.firestore {
         allow read: if request.auth != null && request.auth.uid in membrosG();
         allow create: if request.auth != null && request.auth.uid in membrosG()
           && request.resource.data.criadoPor == request.auth.uid
-          && request.resource.data.de in membrosG() && request.resource.data.para in membrosG()
+          && request.resource.data.de in pessoasG() && request.resource.data.para in pessoasG()
           && request.resource.data.valor is number && request.resource.data.valor > 0;
-        allow delete: if request.auth != null && request.auth.uid in membrosG()
-          && (resource.data.criadoPor == request.auth.uid || membrosG().size() == 1);
+        allow delete: if request.auth != null && request.auth.uid in membrosG();
+      }
+
+      // Atividade (D3): quem lançou, mudou ou acertou o quê. Só se acrescenta.
+      match /atividade/{aid} {
+        allow read: if request.auth != null && request.auth.uid in membrosG();
+        allow create: if request.auth != null && request.auth.uid in membrosG()
+          && request.resource.data.keys().hasOnly(['quem', 'texto', 'em'])
+          && request.resource.data.quem == request.auth.uid
+          && request.resource.data.texto is string && request.resource.data.texto.size() <= 160
+          && request.resource.data.em is int;
       }
     }
 

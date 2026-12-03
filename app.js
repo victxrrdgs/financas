@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.23';
-import * as C from './calc.js?v=5.23';
-import * as P from './planos.js?v=5.23';
-import * as L from './lock.js?v=5.23';
-import { interpretar, marcar } from './parser.js?v=5.23';
-import { icone, vigiarEmojis } from './icons.js?v=5.23';
-import * as H from './hoje.js?v=5.23';
-import * as F from './folego.js?v=5.23';
-import * as V from './dividas.js?v=5.23';
-import * as U from './ui.js?v=5.23';
-import * as G from './grupos.js?v=5.23';
-import * as K from './caixa.js?v=5.23';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.23';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.23';
-import * as A from './ajuda.js?v=5.23';
-import * as CX from './caixinhas.js?v=5.23';
-import * as FE from './fechamento.js?v=5.23';
-import * as AS from './assinaturas.js?v=5.23';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.24';
+import * as C from './calc.js?v=5.24';
+import * as P from './planos.js?v=5.24';
+import * as L from './lock.js?v=5.24';
+import { interpretar, marcar } from './parser.js?v=5.24';
+import { icone, vigiarEmojis } from './icons.js?v=5.24';
+import * as H from './hoje.js?v=5.24';
+import * as F from './folego.js?v=5.24';
+import * as V from './dividas.js?v=5.24';
+import * as U from './ui.js?v=5.24';
+import * as G from './grupos.js?v=5.24';
+import * as K from './caixa.js?v=5.24';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.24';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.24';
+import * as A from './ajuda.js?v=5.24';
+import * as CX from './caixinhas.js?v=5.24';
+import * as FE from './fechamento.js?v=5.24';
+import * as AS from './assinaturas.js?v=5.24';
 
-const VERSAO = '5.23';
+const VERSAO = '5.24';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -784,7 +784,7 @@ function itensPendentes(r, p, rc) {
     const saldo = C.saldoDivisao(divItens, usuario.uid);
     if (saldo) l.push({ cor: 'muted', t: saldo > 0 ? `${nomeOutro(cx)} te deve` : `Você deve a ${nomeOutro(cx)}`, s: 'Dividir contas', v: Math.abs(saldo), acao: 'data-a="ir-dividir"' });
   }
-  grupos.forEach((g) => { const m = grpInfo(g).meu; const um = G.eh11(g); if (Math.abs(m) > 0.005) l.push({ cor: 'muted', t: G.tituloGrupo(g, usuario.uid), s: um ? (m > 0 ? 'Te deve' : 'Você deve') : m > 0 ? 'Te devem no grupo' : 'Você deve no grupo', sCls: m < 0 ? 'neg' : '', v: Math.abs(m), acao: `data-a="ir-grupo" data-id="${g.id}"` }); });
+  grupos.filter(ativo).forEach((g) => { const m = grpInfo(g).meu; const um = G.eh11(g); if (Math.abs(m) > 0.005) l.push({ cor: 'muted', t: G.tituloGrupo(g, usuario.uid), s: um ? (m > 0 ? 'Te deve' : 'Você deve') : m > 0 ? 'Te devem no grupo' : 'Você deve no grupo', sCls: m < 0 ? 'neg' : '', v: Math.abs(m), acao: `data-a="ir-grupo" data-id="${g.id}"` }); });
   return l;
 }
 
@@ -1815,6 +1815,7 @@ function abrirLancar(aba = 'gasto') {
       <label><span id="lz-cat-lbl">Categoria</span><select id="lz-cat">${cats}</select></label>
       <label><span>Data</span><input id="lz-data" type="date" value="${C.hojeISO()}"></label>
     </div>
+    ${aba === 'gasto' && alvosDividir().length ? `<label class="lz-div"><span>🤝 Dividir</span><select id="lz-div"><option value="">Não dividir</option>${alvosDividir().map((g) => `<option value="${g.id}">${esc(nomeAlvo(g))}${G.eh11(g) ? ' · meio a meio' : ' · igual entre todos'}</option>`).join('')}</select></label>` : ''}
     <p class="lz-impacto" id="lz-imp"></p>
     <button type="button" class="btn primary big lz-ok" id="lz-ok" disabled>${BTN_LANCAR[aba]}</button>
     <div class="lz-links"><button type="button" class="link" data-a="novo-boleto">Ler boleto</button><button type="button" class="link" data-a="form-completo">Formulário completo</button></div>
@@ -1832,7 +1833,7 @@ function ligarLancar(aba) {
     const valor = C.parseValor(campos.valor.value);
     const cart = carteira(campos.cart.value) || null;
     let tipo = aba === 'entrada' ? 'entrada' : aba === 'apagar' ? 'apagar' : cart && cart.tipo === 'cartao' ? 'compra' : 'conta';
-    return { tipo, valor, cart, categoria: campos.cat.value, data: campos.data.value, descricao: (x && !x.erro && x.descricao) || campos.cat.value, parcelas: (x && x.parcelas) || 1 };
+    return { tipo, valor, cart, categoria: campos.cat.value, data: campos.data.value, descricao: (x && !x.erro && x.descricao) || campos.cat.value, parcelas: (x && x.parcelas) || 1, divGid: ($('#lz-div') || {}).value || '' };
   };
   function atualizar(doTexto = true) {
     if (doTexto) {
@@ -1891,30 +1892,41 @@ function impactoLancamento(l) {
 async function salvarLancamento(l) {
   const [, depois] = podeAntesDepois(l);
   const [col, doc] = docLancamento(l);
-  const id = await store.adicionar(col, { ...doc, origem: 'app' });
+  let id;
+  const g = l.divGid && l.tipo !== 'entrada' ? grupo(l.divGid) : null;
+  if (g) {
+    // Dividido igual entre todos do 1:1 ou do grupo (para escolher quem e como, use o formulário completo).
+    id = store.novoId();
+    const dados = { ...doc, origem: 'app' };
+    Object.assign(dados, camposDividir(col, id, dados, null, { gid: g.id, modo: 'igual', pesos: {}, partes: G.calcularPartes(l.valor, 'igual', participantes(g)) }));
+    store.definir(col, id, dados);
+    doc.divGid = dados.divGid; doc.divGasto = dados.divGasto;
+  } else id = await store.adicionar(col, { ...doc, origem: 'app' });
   if (l.cart) localStorage.setItem('fin-ultima-carteira', l.cart.id);
   const aba = l.tipo === 'entrada' ? 'entrada' : l.tipo === 'apagar' ? 'apagar' : 'gasto';
   const box = $('#lz'); if (!box) { toast(`${doc.descricao} · ${fmt(doc.valor)} lançado`, () => store.remover(col, id)); return; }
   box.innerHTML = `<div class="lz-feito" role="status">
     <span class="lz-ok-ic"><span class="lz-anel" aria-hidden="true"></span><span class="lz-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span></span>
     <div class="lz-res">${fmt(doc.valor)} em ${esc(l.tipo === 'entrada' ? doc.descricao : l.categoria)}</div>
-    <div class="lz-res2">Agora você pode gastar ${fmt(depois)} hoje</div>
+    <div class="lz-res2">${g ? `🤝 Dividido com ${esc(nomeAlvo(g))} · ` : ''}Agora você pode gastar ${fmt(depois)} hoje</div>
     <div class="lz-fbtns"><button type="button" class="btn primary" data-a="lancar-aba" data-id="${aba}">Lançar outro</button><button type="button" class="btn" id="lz-desf">Desfazer</button></div>
   </div>`;
-  $('#lz-desf').addEventListener('click', () => { store.remover(col, id); abrirLancar(aba); toast('Lançamento desfeito'); });
+  $('#lz-desf').addEventListener('click', () => { if (doc.divGid) store.removerGasto(doc.divGid, doc.divGasto); store.remover(col, id); abrirLancar(aba); toast('Lançamento desfeito'); });
 }
 
+// Grade de 2 colunas sem buracos: itens na ordem de uso; se sobrar um sozinho no fim, ele ocupa a linha (classe .so).
 function menuNovo() {
-  abrirModal('Adicionar', `<div class="acao-grid">
-    <button data-a="nova-conta"><span>🧾</span><b>Conta a pagar</b><small>Boleto, aluguel, luz…</small></button>
-    <button data-a="nova-entrada"><span>💰</span><b>Entrada</b><small>Salário, Pix recebido…</small></button>
-    <button data-a="nova-compra"><span>💳</span><b>Compra no cartão</b><small>À vista ou parcelada</small></button>
-    <button data-a="novo-boleto"><span>🧾</span><b>Boleto</b><small>Cole ou escaneie o código</small></button>
-    <button data-a="novo-financiamento"><span>🏠</span><b>Financiamento</b><small>Parcelas fixas mensais</small></button>
-    <button data-a="importar-extrato" style="grid-column:1/-1"><span>📥</span><b>Importar extrato ou fatura</b><small>Arquivo CSV ou OFX do banco</small></button>
-    <button data-a="nova-transf"><span>🔁</span><b>Transferência</b><small>Entre suas contas</small></button>
-    ${modCom() ? '<button data-a="nova-comissao" style="grid-column:1/-1"><span>💼</span><b>Venda / comissão</b><small>Registrar uma venda fechada</small></button>' : ''}
-  </div>`);
+  const itens = [
+    ['nova-conta', '🧾', 'Conta a pagar', 'Aluguel, luz…'],
+    ['nova-compra', '💳', 'Compra no cartão', 'À vista ou parcelada'],
+    ['nova-entrada', '💰', 'Entrada', 'Salário, Pix…'],
+    ['nova-transf', '🔁', 'Transferência', 'Entre suas contas'],
+    ['novo-boleto', '🧾', 'Boleto', 'Cole ou escaneie'],
+    ['novo-financiamento', '🏠', 'Financiamento', 'Parcelas fixas'],
+    ['importar-extrato', '📥', 'Importar extrato', 'CSV ou OFX do banco'],
+    ...(modCom() ? [['nova-comissao', '💼', 'Venda / comissão', 'Uma venda fechada']] : []),
+  ];
+  abrirModal('Adicionar', `<div class="acao-grid">${itens.map(([a, e, t, sub], i) => `<button data-a="${a}"${i === itens.length - 1 && itens.length % 2 ? ' class="so"' : ''}><span>${e}</span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>`);
 }
 
 function formConta(c) {
@@ -2670,7 +2682,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.23');
+    const X = await import('./planilha.js?v=5.24');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3855,7 +3867,7 @@ function sairDivisao() {
 // Bloco "Dividir" nos formulários de conta e compra (D1): quem pagou é sempre você; escolhe a pessoa (1:1) ou o grupo
 // e quem participa. O lançamento ganha divGid/divGasto e parteOutro (o que não é seu); o grupo ganha um gasto
 // com origem e lancadoPor, que nos relatórios conta só pelo lançamento.
-const alvosDividir = () => grupos.filter((g) => g.membros.length >= 2);
+const alvosDividir = () => grupos.filter((g) => ativo(g) && participantes(g).length >= 2);
 const gastoLigado = (x) => (x && x.divGid ? (grpDados[x.divGid]?.gastos || []).find((s) => s.id === x.divGasto) || null : null);
 const nomeAlvo = (g) => G.tituloGrupo(g, usuario.uid);
 function blocoDividir(x) {
@@ -3865,6 +3877,7 @@ function blocoDividir(x) {
   return `<label class="chk-l"><input type="checkbox" name="dividir" ${gl ? 'checked' : ''}> 🤝 Dividir</label>
     <div data-div-campos>
       ${alvos.length > 1 ? `<label>Com</label><select name="divGid">${alvos.map((g) => `<option value="${g.id}" ${g.id === sel ? 'selected' : ''}>${esc(nomeAlvo(g))}${G.eh11(g) ? '' : ` (grupo, ${g.membros.length})`}</option>`).join('')}</select>` : `<input type="hidden" name="divGid" value="${sel}">`}
+      <label>Categoria no grupo</label><select name="divCat"><option value="">Automática (pela categoria)</option>${Object.entries(G.CATS_GRUPO).map(([k, ci]) => `<option value="${esc(k)}" ${gl && gl.catGrupo === k ? 'selected' : ''}>${ci.e} ${esc(k)}</option>`).join('')}</select>
       <label>Como</label><div class="chips" id="d-modo">${[['igual', 'Igual'], ['valor', 'Valores']].map(([k, t]) => `<button type="button" class="chip" data-dmodo="${k}" aria-pressed="${(gl ? gl.modo === 'valor' ? 'valor' : 'igual' : 'igual') === k}">${t}</button>`).join('')}</div>
       <div class="grp-parts" id="d-parts"></div>
       <div class="aviso" id="d-prev"></div>
@@ -3880,7 +3893,7 @@ function ligarDividir(form, x) {
     const g = grupo(form.querySelector('[name=divGid]').value); if (!g) return;
     gidAtual = g.id;
     const doGasto = gl && x.divGid === g.id;
-    $('#d-parts').innerHTML = g.membros.map((u) => `<label class="grp-linha"><input type="checkbox" data-dpart="${u}" ${!doGasto || (gl.partes || {})[u] !== undefined ? 'checked' : ''}><span>${esc(nomeEm(g, u))}</span><input data-dpeso="${u}" inputmode="decimal" placeholder="0,00" value="${doGasto && gl.modo === 'valor' && gl.partes[u] ? String(gl.partes[u]).replace('.', ',') : ''}"></label>`).join('');
+    $('#d-parts').innerHTML = participantes(g).map((u) => `<label class="grp-linha"><input type="checkbox" data-dpart="${u}" ${!doGasto || (gl.partes || {})[u] !== undefined ? 'checked' : ''}><span>${esc(nomeEm(g, u))}</span><input data-dpeso="${u}" inputmode="decimal" placeholder="0,00" value="${doGasto && gl.modo === 'valor' && gl.partes[u] ? String(gl.partes[u]).replace('.', ',') : ''}"></label>`).join('');
   };
   const at = () => {
     const chk = form.querySelector('[name=dividir]');
@@ -3912,7 +3925,7 @@ function lerDividir(f, valor) {
   const d = lerPartes(form, valor, modo);
   if (!d.partes) { toast(modo === 'valor' ? 'Os valores da divisão precisam somar o total' : 'Marque quem divide'); return false; }
   if (!Object.keys(d.partes).some((u) => u !== usuario.uid)) { toast('Marque mais alguém na divisão'); return false; }
-  return { gid: f.get('divGid'), modo, pesos: d.pesos, partes: d.partes };
+  return { gid: f.get('divGid'), modo, pesos: d.pesos, partes: d.partes, cat: f.get('divCat') || '' };
 }
 // Grava (ou desfaz) o gasto no grupo e devolve os campos que vão no lançamento.
 function camposDividir(col, id, dados, antigo, div) {
@@ -3921,8 +3934,9 @@ function camposDividir(col, id, dados, antigo, div) {
   if (ant && (!div || div.gid !== antigo.divGid)) store.removerGasto(antigo.divGid, ant.id);
   if (!div) return antigo && antigo.divGid ? { parteOutro: null, divGid: null, divGasto: null } : {};
   const gastoId = ant && div.gid === antigo.divGid ? ant.id : store.novoId();
+  if (!ant) atividade(div.gid, `dividiu ${dados.descricao} · ${fmt(dados.valor)}`);
   store.definirGasto(div.gid, gastoId, {
-    descricao: dados.descricao, valor: dados.valor, data: dados.data, categoria: dados.categoria || 'Outros', catGrupo: G.catDePessoal(dados.categoria),
+    descricao: dados.descricao, valor: dados.valor, data: dados.data, categoria: dados.categoria || 'Outros', catGrupo: div.cat || G.catDePessoal(dados.categoria),
     pagadores: { [eu]: dados.valor }, partes: div.partes, modo: div.modo, pesos: div.pesos,
     criadoPor: ant ? ant.criadoPor : eu, criadoEm: ant ? ant.criadoEm : Date.now(), origem: { col, id }, lancadoPor: eu,
   });
@@ -3947,7 +3961,17 @@ const grpPublicado = {}; // último resumo publicado no link de leitura, para s�
 const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 const QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
 const grupo = (id = grpAtual) => grupos.find((g) => g.id === id) || null;
-const nomeEm = (g, u) => (u === usuario.uid ? 'Você' : (g.nomes && g.nomes[u]) || 'Alguém');
+const nomeEm = (g, u) => (u === usuario.uid ? 'Você' : (g.nomes && g.nomes[u]) || (g.convidados && g.convidados[u]) || 'Alguém');
+// D3: tipo do grupo (estilo), atividade e encerrar.
+const ESTILOS = { viagem: ['✈️', 'Viagem'], casa: ['🏠', 'Casa'], casal: ['💞', 'Casal'], outro: ['👥', 'Outro'] };
+const estiloDe = (g) => ESTILOS[g.estilo] || (G.eh11(g) ? ESTILOS.casal : ESTILOS.outro);
+const ativo = (g) => !g.encerrado;
+function atividade(gid, texto) {
+  if (!gid || !usuario) return;
+  store.registrarAtividade(gid, { quem: usuario.uid, texto: String(texto).slice(0, 160), em: Date.now() });
+}
+// Quem pode entrar num gasto: os membros e os participantes sem conta (convidados, D3).
+const participantes = (g) => [...g.membros, ...Object.entries(g.convidados || {}).filter(([, n]) => n).map(([k]) => k)];
 const tokenNovo = () => { const b = new Uint8Array(15); crypto.getRandomValues(b); return Array.from(b, (x) => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
 
 function ouvirGrupos() {
@@ -3968,7 +3992,7 @@ function ouvirGrupos() {
 
 function grpInfo(g) {
   const x = grpDados[g.id] || { gastos: [], acertos: [] };
-  const sal = G.saldos(x.gastos, x.acertos, g.membros);
+  const sal = G.saldos(x.gastos, x.acertos, participantes(g));
   const transf = grpSimples ? G.simplificar(sal) : G.porPar(x.gastos, x.acertos);
   return { ...x, sal, transf, meu: sal[usuario.uid] || 0 };
 }
@@ -3977,8 +4001,8 @@ function grpInfo(g) {
 function publicarGrupo(gid) {
   const g = grupo(gid); if (!g || !g.publico) return;
   const x = grpDados[gid]; if (!x) return;
-  const sal = G.saldos(x.gastos, x.acertos, g.membros);
-  const nome = (u) => (g.nomes && g.nomes[u]) || 'Alguém';
+  const sal = G.saldos(x.gastos, x.acertos, participantes(g));
+  const nome = (u) => (g.nomes && g.nomes[u]) || (g.convidados && g.convidados[u]) || 'Alguém';
   const dados = {
     gid, nome: g.nome,
     pessoas: Object.entries(sal).map(([u, v]) => ({ nome: nome(u), saldo: v })),
@@ -4006,8 +4030,8 @@ function divVisao() {
 function nomePessoa(uid) {
   const c = conexao();
   if (c && outroDe(c) === uid) return nomeOutro(c);
-  const g = grupos.find((y) => y.nomes && y.nomes[uid]);
-  return (g && g.nomes[uid]) || 'Alguém';
+  const g = grupos.find((y) => (y.nomes && y.nomes[uid]) || (y.convidados && y.convidados[uid]));
+  return (g && ((g.nomes || {})[uid] || g.convidados[uid])) || 'Alguém';
 }
 const nomeFonte = (id) => (id === 'conexao' ? 'Conexão 1:1' : grupo(id) ? G.tituloGrupo(grupo(id), usuario.uid) : 'Grupo');
 function visaoGeralHTML() {
@@ -4031,12 +4055,13 @@ function abrirPessoaDiv(uid) {
 
 function telaGrupos() {
   const c = conexao();
-  const uns = grupos.filter(G.eh11); const gs = grupos.filter((g) => !G.eh11(g));
+  const uns = grupos.filter((g) => G.eh11(g) && ativo(g)); const gs = grupos.filter((g) => !G.eh11(g) && ativo(g));
+  const fechados = grupos.filter((g) => !ativo(g));
   const aba = divAba || (gs.length && !uns.length && !c ? 'grupos' : '11');
   const cards = gs.map((g) => {
     const i = grpInfo(g);
     return `<button class="card g grp-card" data-a="ir-grupo" data-id="${g.id}">
-      <span class="pl-h"><span>${plural(g.membros.length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span><span>→</span></span>
+      <span class="pl-h"><span>${estiloDe(g)[0]} ${plural(participantes(g).length, 'pessoa', 'pessoas')} · ${plural(i.gastos.length, 'gasto', 'gastos')}${g.inicio ? ` · ${C.dataBR(g.inicio)}${g.fim ? `–${C.dataBR(g.fim)}` : ''}` : ''}</span><span>→</span></span>
       <span class="grp-nome">${esc(g.nome)}</span>
       <span class="grp-saldo ${i.meu < -0.005 ? 'neg' : ''}">${saldoTxt(i.meu)}</span></button>`;
   }).join('');
@@ -4060,18 +4085,21 @@ function telaGrupos() {
   ${aba === '11' ? `${pessoas || '<p class="vazio-txt grp-vazio">Divida as contas com uma pessoa (namorada, amigo, quem mora com você): meio a meio ou por valor, e cada um vê quanto deve.</p>'}
     <div class="grp-acoes"><button class="btn primary" data-a="grp-11-novo">Nova pessoa</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`
   : `${cards || '<p class="vazio-txt grp-vazio">Crie um grupo para a casa, a viagem ou o rolê. Cada um entra com a própria conta Google, e quem não tem conta pode acompanhar por um link só de leitura.</p>'}
-    <div class="grp-acoes"><button class="btn primary" data-a="grp-novo">Novo grupo</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`}`;
+    <div class="grp-acoes"><button class="btn primary" data-a="grp-novo">Novo grupo</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`}
+  ${fechados.length ? `<details class="sec grp-fech"><summary class="sec-h"><h3>Encerrados · ${fechados.length}</h3></summary><div class="list g">${fechados.map((g) => `<button class="row" data-a="ir-grupo" data-id="${g.id}"><div class="ic">${icone(estiloDe(g)[0])}</div><div class="info"><div class="t">${esc(G.tituloGrupo(g, usuario.uid))}</div><div class="m">${plural(grpInfo(g).gastos.length, 'gasto', 'gastos')} · total ${fmt(G.resumoGrupo(grpInfo(g).gastos, participantes(g)).total)}</div></div></button>`).join('')}</div></details>` : ''}`;
 }
 
 // Resumo do grupo (D2): total, minha parte, por categoria e por pessoa (pagou × consumiu).
 let grpAba = 'gastos';
 function resumoGrupoHTML(g, gastos) {
   const eu = usuario.uid;
-  const r = G.resumoGrupo(gastos, g.membros, eu);
+  const r = G.resumoGrupo(gastos, participantes(g), eu);
   const cats = r.porCategoria.map((x) => { const ci = G.CATS_GRUPO[x.categoria]; return `<div class="grp-cat"><div class="grp-cat1"><span>${icone(ci.e)} ${esc(x.categoria)}</span><b>${fmt(x.valor)} <small>${Math.round(x.pct * 100)}%</small></b></div>
     <div class="barra"><div style="width:${Math.max(2, x.pct * 100).toFixed(1)}%;background:${ci.c}"></div></div></div>`; }).join('');
   const pes = r.porPessoa.map((x) => { const d = C.r2(x.pagou - x.consumiu); return `<div class="grp-p"><span>${esc(nomeEm(g, x.uid))}<small class="grp-pm">pagou ${fmt(x.pagou)} · consumiu ${fmt(x.consumiu)}</small></span><b class="${d < -0.005 ? 'neg' : d > 0.005 ? 'pos' : ''}">${d > 0.005 ? '+' : d < -0.005 ? '−' : ''}${fmt(Math.abs(d))}</b></div>`; }).join('');
-  return `<div class="card g grp-visao"><div class="grp-vt"><div><span class="cap">Total do grupo</span><b>${fmt(r.total)}</b></div><div><span class="cap">Sua parte</span><b>${fmt(r.minha)}</b></div></div></div>
+  const orc = Number(g.orcamento) || 0; const pc = orc ? r.total / orc : 0;
+  return `<div class="card g grp-visao"><div class="grp-vt"><div><span class="cap">Total do grupo</span><b>${fmt(r.total)}</b></div><div><span class="cap">Sua parte</span><b>${fmt(r.minha)}</b></div></div>
+    ${orc ? `<div class="barra ${pc > 1 ? 'red' : pc > 0.85 ? 'amber' : ''}"><div style="width:${Math.min(100, pc * 100).toFixed(1)}%"></div></div><div class="barra-lbl"><span>Orçamento ${fmt(orc)}</span><span>${pc > 1 ? `passou ${fmt(r.total - orc)}` : `sobram ${fmt(orc - r.total)}`}</span></div>` : ''}</div>
     <div class="card g grp-cats">${cats}</div>
     <div class="card g grp-pessoas">${pes}</div>
     <p class="vazio-txt grp-nota">Pagou × consumiu: quem pagou mais do que consumiu tem a receber. Os acertos não entram nesta conta.</p>`;
@@ -4082,7 +4110,7 @@ function telaGrupo() {
   const eu = usuario.uid;
   const i = grpInfo(g);
   const rot = i.meu > 0.005 ? 'Te devem' : i.meu < -0.005 ? 'Você deve' : 'Tudo acertado';
-  const pessoas = Object.entries(i.sal).sort((a, b) => b[1] - a[1]).map(([u, v]) => `<div class="grp-p"><span>${esc(nomeEm(g, u))}${g.membros.includes(u) ? '' : ' <small>(saiu)</small>'}${g.pix && g.pix[u] ? ' <small>· Pix</small>' : ''}</span><b class="${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmt(Math.abs(v))}</b></div>`).join('');
+  const pessoas = Object.entries(i.sal).sort((a, b) => b[1] - a[1]).map(([u, v]) => `<div class="grp-p"><span>${esc(nomeEm(g, u))}${g.membros.includes(u) ? '' : g.convidados && g.convidados[u] ? ' <small>(sem conta)</small>' : ' <small>(saiu)</small>'}${g.pix && g.pix[u] ? ' <small>· Pix</small>' : ''}</span><b class="${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmt(Math.abs(v))}</b></div>`).join('');
   const transf = i.transf.map((t, k) => `<div class="grp-t rise" style="--d:${k * 60}ms">
     <div class="grp-t1"><span>${esc(nomeEm(g, t.de))} <i>→</i> ${esc(nomeEm(g, t.para))}</span><b>${fmt(t.valor)}</b></div>
     <div class="grp-t2">${t.de === eu ? `<button class="pg branco" data-a="grp-pix" data-id="${k}">Pagar com Pix →</button>` : t.para === eu ? `<button class="pg branco" data-a="grp-cobrar" data-id="${k}">Cobrar →</button>` : ''}<button class="pg" data-a="grp-acertar" data-id="${k}">Acertado</button></div></div>`).join('');
@@ -4092,7 +4120,7 @@ function telaGrupo() {
     const minha = (s.partes || {})[eu];
     const cg = G.CATS_GRUPO[G.catGrupo(s)];
     return `<div class="row" data-a="grp-gasto" data-id="${s.id}" style="cursor:pointer"><div class="ic" style="--c:${cg.c}">${icone(cg.e)}</div>
-      <div class="info"><div class="t">${esc(s.descricao)}</div><div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)}${s.acertoEm && s.acertoEm !== s.data ? ` · acerto ${C.dataBR(s.acertoEm)}` : ''} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div></div>
+      <div class="info"><div class="t">${esc(s.descricao)}</div>${s.obs ? `<div class="m grp-obs">${esc(s.obs)}</div>` : ''}<div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)}${s.acertoEm && s.acertoEm !== s.data ? ` · acerto ${C.dataBR(s.acertoEm)}` : ''} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div></div>
       <div class="v">${minha ? fmt(minha) : '—'}</div></div>`;
   };
   const acertos = [...i.acertos].sort((a, b) => (b.em || 0) - (a.em || 0));
@@ -4102,7 +4130,8 @@ function telaGrupo() {
     <span class="h2-lbl">${rot}</span>
     <span class="h2-linha"><span class="hero-val ${i.meu < -0.005 ? 'neg' : ''}" data-count="${Math.abs(i.meu)}">${fmt(Math.abs(i.meu))}</span></span>
     <span class="h2-sub">${um ? `Você e ${esc(titulo)}${g.membros.length < 2 ? ' (ainda não entrou)' : ''}` : `${esc(g.nome)} · ${plural(g.membros.length, 'pessoa', 'pessoas')}`} · ${plural(i.gastos.length, 'gasto', 'gastos')}</span>
-    <div class="grp-acoes"><button class="btn primary" data-a="grp-gasto">Gasto</button>${um && g.membros.length >= 2 ? '' : '<button class="btn" data-a="grp-convidar">Convidar</button>'}<button class="btn" data-a="grp-whats" aria-label="Mandar resumo no WhatsApp">Resumo</button></div>
+    ${g.encerrado ? '<div class="aviso">🏁 Encerrado. Os gastos ficam só para consulta; toque em Reabrir lá embaixo para lançar de novo.</div>' : ''}
+    <div class="grp-acoes">${g.encerrado ? '' : '<button class="btn primary" data-a="grp-gasto">Gasto</button>'}${um && g.membros.length >= 2 ? '' : '<button class="btn" data-a="grp-convidar">Convidar</button>'}<button class="btn" data-a="grp-whats" aria-label="Mandar resumo no WhatsApp">Resumo</button></div>
   </div>
   <div class="sec"><div class="sec-h"><h3>Quem deve para quem</h3></div>
     ${um ? '' : U.chips([['1', 'Simplificado'], ['0', 'Por pessoa']], grpSimples ? '1' : '0', 'grp-simples', 'Como mostrar')}
@@ -4117,11 +4146,138 @@ function telaGrupo() {
   ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}${a.ajuste ? ' · ajuste da atualização' : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
   <div class="sec"><div class="sec-h"><h3>Ajustes</h3></div><div class="list g">
     ${linhaConta('grp-pixmeu', '🔑', '#a1a1aa', 'Minha chave Pix', `<span class="val-d">${g.pix && g.pix[eu] ? esc(g.pix[eu]) : 'cadastrar'}</span>`)}
+    ${linhaConta('grp-config', estiloDe(g)[0], '#a1a1aa', um ? 'Divisão padrão' : 'Tipo, datas e divisão padrão', `<span class="val-d">${um ? (g.padrao && g.padrao.modo !== 'igual' ? 'personalizada' : 'meio a meio') : estiloDe(g)[1]}</span>`)}
+    ${um ? '' : linhaConta('grp-convidados', '👤', '#a1a1aa', 'Pessoas sem conta', `<span class="val-d">${Object.values(g.convidados || {}).filter(Boolean).length || 'adicionar'}</span>`)}
+    ${Object.values(g.convidados || {}).some(Boolean) && g.criadoPor !== eu ? linhaConta('grp-assumir', '🙋', '#a1a1aa', 'Sou uma das pessoas sem conta') : ''}
+    ${linhaConta('grp-ativ', '🕘', '#a1a1aa', 'Atividade', '<span class="val-d">quem mudou o quê</span>')}
+    ${linhaConta('grp-encerrar', g.encerrado ? '🔓' : '🏁', '#a1a1aa', g.encerrado ? 'Reabrir' : 'Encerrar', `<span class="val-d">${g.encerrado ? 'volta para a lista' : 'quando tudo estiver acertado'}</span>`)}
     ${um && g.membros.length >= 2 ? '' : linhaConta('grp-renomear', '✏️', '#a1a1aa', um ? 'Nome da pessoa' : 'Nome do grupo', `<span class="val-d">${esc(g.nome)}</span>`)}
     ${linhaConta('grp-link', '🔗', '#a1a1aa', 'Link para quem não tem conta', `<span class="val-d">${g.publico ? 'ligado' : 'desligado'}</span>`)}
     ${modoLocal ? linhaConta('grp-sim', '🧪', '#a1a1aa', um ? 'Simular: Ana entrou' : 'Simular: Ana e Bia entraram') : ''}
     ${linhaConta('grp-sair', '🚪', '#fb7185', g.membros.length > 1 ? (um ? 'Sair desta divisão' : 'Sair do grupo') : (um ? 'Apagar esta divisão' : 'Apagar o grupo'), '', 'perigo')}
   </div></div>`;
+}
+
+// ---------- D3: grupo novo com tipo, ajustes, pessoas sem conta, atividade e encerrar ----------
+function novoGrupo() {
+  let estilo = 'viagem';
+  abrirModal('Novo grupo', `<form id="f">
+    <label>Nome do grupo</label><input name="nome" required maxlength="40" autocomplete="off" placeholder="Ex.: Viagem para Floripa, Casa, Futebol">
+    <label>Tipo</label><div class="chips grp-catchips" id="g-est">${Object.entries(ESTILOS).map(([k, [e, t]]) => `<button type="button" class="chip" data-est="${k}" aria-pressed="${k === estilo}">${icone(e)} ${t}</button>`).join('')}</div>
+    <div class="aviso">Depois é só convidar quem tem o app ou adicionar as pessoas sem conta (só com o nome).</div>
+    <div class="acoes"><button class="btn primary">Criar</button></div></form>`);
+  $$('#g-est [data-est]').forEach((b) => b.addEventListener('click', () => { estilo = b.dataset.est; $$('#g-est [data-est]').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); }));
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const n = String(new FormData(ev.target).get('nome') || '').trim(); if (!n) return;
+    try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome(), null, undefined, estilo); fecharModal(); divAba = 'grupos'; trocarTela('grupo'); atividade(grpAtual, `criou o grupo ${n}`); }
+    catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
+  });
+}
+
+// Tipo, datas, orçamento e divisão padrão (o gasto novo já começa com ela; ex.: casal 60/40).
+function configGrupo() {
+  const g = grupo(); if (!g) return;
+  const um = G.eh11(g); const ps = participantes(g);
+  const pad = g.padrao && g.padrao.modo ? g.padrao : { modo: 'igual', pesos: {} };
+  let estilo = g.estilo || (um ? 'casal' : 'outro'); let modo = pad.modo;
+  abrirModal(um ? 'Divisão padrão' : 'Tipo, datas e divisão padrão', `<form id="f">
+    ${um ? '' : `<label>Tipo</label><div class="chips grp-catchips" id="g-est">${Object.entries(ESTILOS).map(([k, [e, t]]) => `<button type="button" class="chip" data-est="${k}" aria-pressed="${k === estilo}">${icone(e)} ${t}</button>`).join('')}</div>
+    <div class="linha"><div><label>Começa</label><input name="inicio" type="date" value="${g.inicio || ''}"></div><div><label>Termina</label><input name="fim" type="date" value="${g.fim || ''}"></div></div>
+    <label>Orçamento total <small>(opcional)</small></label><input name="orcamento" inputmode="decimal" placeholder="R$ 0,00" value="${g.orcamento ? String(g.orcamento).replace('.', ',') : ''}">`}
+    <label>Divisão padrão dos gastos novos</label>
+    <div class="chips" id="g-pmodo">${[['igual', um ? 'Meio a meio' : 'Igual'], ['pct', '%'], ['cotas', 'Cotas']].map(([k, t]) => `<button type="button" class="chip" data-pm="${k}" aria-pressed="${k === modo}">${t}</button>`).join('')}</div>
+    <div id="g-ppesos">${ps.map((u) => `<div class="grp-linha"><span>${esc(nomeEm(g, u))}</span><input data-pp="${u}" inputmode="decimal" value="${(pad.pesos || {})[u] ?? ''}" placeholder="0"></div>`).join('')}</div>
+    <div class="aviso" id="g-pprev"></div>
+    <div class="acoes"><button class="btn primary">Salvar</button></div></form>`);
+  const form = $('#f');
+  const pesos = () => Object.fromEntries($$('#f [data-pp]').map((i) => [i.dataset.pp, C.parseValor(i.value) || 0]));
+  const at = () => {
+    $$('#g-pmodo [data-pm]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pm === modo)));
+    $('#g-ppesos').hidden = modo === 'igual';
+    const pr = modo === 'igual' ? null : G.calcularPartes(100, modo, ps, pesos());
+    $('#g-pprev').innerHTML = modo === 'igual' ? 'Todo gasto novo começa dividido igual (dá para mudar em cada um).'
+      : pr ? `Num gasto de R$ 100: ${Object.entries(pr).map(([u, v]) => `${esc(nomeEm(g, u))} ${fmt(v)}`).join(' · ')}` : `<span class="neg">${modo === 'pct' ? 'As porcentagens precisam somar 100%.' : 'Informe as cotas.'}</span>`;
+  };
+  $$('#g-est [data-est]').forEach((b) => b.addEventListener('click', () => { estilo = b.dataset.est; $$('#g-est [data-est]').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); }));
+  $$('#g-pmodo [data-pm]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.pm; at(); }));
+  form.addEventListener('input', at); at();
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = new FormData(form);
+    if (modo !== 'igual' && !G.calcularPartes(100, modo, ps, pesos())) { toast('Confira a divisão padrão'); return; }
+    const mud = { padrao: { modo, pesos: modo === 'igual' ? {} : pesos() } };
+    if (!um) Object.assign(mud, { estilo, inicio: f.get('inicio') || null, fim: f.get('fim') || null, orcamento: C.parseValor(f.get('orcamento')) || null });
+    store.atualizarGrupo(g.id, mud).then(() => { atividade(g.id, 'mudou o tipo, as datas ou a divisão padrão'); toast('Grupo atualizado'); }, (e) => toast('Não salvou: ' + (e.code || e.message)));
+    fecharModal();
+  });
+}
+
+// Pessoas sem conta (convidados): entram nos gastos só com o nome; qualquer membro lança por elas.
+function convidadosGrupo() {
+  const g = grupo(); if (!g) return;
+  const lista = Object.entries(g.convidados || {}).filter(([, n]) => n);
+  abrirModal('Pessoas sem conta', `<p class="fech-frase">Quem não usa o app entra só com o nome. Qualquer pessoa do grupo lança gastos por ela e registra os acertos. Se ela entrar depois, toca em <b>Sou uma das pessoas sem conta</b> e assume o lugar com tudo junto.</p>
+    ${lista.length ? `<div class="list g">${lista.map(([k, n]) => `<div class="row"><div class="info"><div class="t">${esc(n)}</div></div><button class="pg" data-a="grp-conv-ren" data-id="${k}">Renomear</button><button class="pg" data-a="grp-conv-del" data-id="${k}" aria-label="Tirar ${esc(n)}">×</button></div>`).join('')}</div>` : ''}
+    <form id="f"><label>Adicionar pessoa</label><input name="nome" maxlength="30" autocomplete="off" placeholder="Ex.: Pedro">
+    <div class="acoes"><button class="btn primary">Adicionar</button></div></form>`);
+  $('#f').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const n = String(new FormData(ev.target).get('nome') || '').trim().slice(0, 30); if (!n) return;
+    const k = 'p_' + store.novoId().slice(0, 10);
+    store.atualizarGrupo(g.id, { [`convidados.${k}`]: n }).then(() => { atividade(g.id, `adicionou ${n} (sem conta)`); toast(`${n} entrou no grupo`); convidadosGrupo(); }, (e) => toast('Não salvou: ' + (e.code || e.message)));
+  });
+}
+function tirarConvidado(k) {
+  const g = grupo(); if (!g) return;
+  const usado = (grpDados[g.id]?.gastos || []).some((s) => k in (s.pagadores || {}) || k in (s.partes || {})) || (grpDados[g.id]?.acertos || []).some((a) => a.de === k || a.para === k);
+  if (usado) { toast('Essa pessoa está em gastos ou acertos: tire dela antes, ou renomeie'); return; }
+  const n = g.convidados[k];
+  store.atualizarGrupo(g.id, { [`convidados.${k}`]: null }).then(() => { atividade(g.id, `tirou ${n}`); fecharModal(); toast(`${n} saiu do grupo`); });
+}
+
+// Quem entrou no app assume o lugar de uma pessoa sem conta: gastos e acertos dela passam para o seu nome.
+function perguntaAssumir() {
+  const g = grupo(); if (!g) return;
+  const lista = Object.entries(g.convidados || {}).filter(([, n]) => n); if (!lista.length) return;
+  abrirModal('Você é uma destas pessoas?', `<p class="fech-frase">Alguém do grupo já lançou gastos para estas pessoas. Se uma delas é você, toque no nome: os gastos e acertos dela passam para você.</p>
+    <div class="list g">${lista.map(([k, n]) => `<button class="row" data-a="grp-assumir-ok" data-id="${k}"><div class="info"><div class="t">${esc(n)}</div><div class="m">${plural((grpDados[g.id]?.gastos || []).filter((s) => k in (s.partes || {}) || k in (s.pagadores || {})).length, 'gasto', 'gastos')}</div></div></button>`).join('')}</div>
+    <div class="acoes"><button class="btn" data-a="fechar-modal">Não sou nenhuma</button></div>`);
+}
+async function assumirConvidado(pid) {
+  const g = grupo(); if (!g) return;
+  const eu = usuario.uid; const x = grpDados[g.id] || { gastos: [], acertos: [] }; const nome = g.convidados[pid];
+  const troca = (m) => { if (!m || !(pid in m)) return m; const o = { ...m }; o[eu] = C.r2((Number(o[eu]) || 0) + (Number(o[pid]) || 0)); delete o[pid]; return o; };
+  x.gastos.filter((s) => pid in (s.pagadores || {}) || pid in (s.partes || {})).forEach((s) => {
+    store.definirGasto(g.id, s.id, { ...semId(s), pagadores: troca(s.pagadores), partes: troca(s.partes), pesos: troca(s.pesos || {}) || {} });
+  });
+  x.acertos.filter((a) => a.de === pid || a.para === pid).forEach((a) => {
+    const n = { ...semId(a), de: a.de === pid ? eu : a.de, para: a.para === pid ? eu : a.para, criadoPor: eu };
+    store.removerAcertoGrupo(g.id, a.id);
+    if (n.de !== n.para) store.acertarGrupo(g.id, n);
+  });
+  await store.atualizarGrupo(g.id, { [`convidados.${pid}`]: null });
+  atividade(g.id, `assumiu o lugar de ${nome}`);
+  fecharModal(); toast(`Pronto: o que era de ${nome} agora é seu`);
+}
+
+async function verAtividade() {
+  const g = grupo(); if (!g) return;
+  abrirModal('Atividade', '<div id="ativ-l"><p class="vazio-txt">Carregando…</p></div>');
+  let l = [];
+  try { l = await store.lerAtividade(g.id, 40); } catch (e) { console.warn(e); }
+  const corpo = $('#ativ-l'); if (!corpo) return;
+  corpo.innerHTML = l.length ? `<div class="list g">${l.map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.quem))} ${esc(a.texto)}</div><div class="m">${new Date(a.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div></div></div>`).join('')}</div>`
+    : '<p class="vazio-txt">Nada registrado ainda. Daqui pra frente, cada gasto lançado, mudado ou apagado e cada acerto aparecem aqui.</p>';
+}
+
+function encerrarGrupo() {
+  const g = grupo(); if (!g) return;
+  if (g.encerrado) { store.atualizarGrupo(g.id, { encerrado: false }).then(() => { atividade(g.id, 'reabriu'); toast('Reaberto'); }); return; }
+  const aberto = Object.values(grpInfo(g).sal).some((v) => Math.abs(v) > 0.005);
+  abrirModal('Encerrar', `<div class="aviso" style="margin-top:4px">${aberto ? '⚠️ Ainda tem saldo em aberto. Encerrando assim mesmo, ele continua aparecendo para quem deve, mas o grupo sai da lista principal.' : 'Tudo acertado. O grupo vai para "Encerrados", com os gastos e o resumo guardados.'}</div>
+    <div class="acoes"><button class="btn" data-a="fechar-modal">Cancelar</button><button class="btn primary" id="enc-ok">Encerrar</button></div>`);
+  $('#enc-ok').addEventListener('click', () => { store.atualizarGrupo(g.id, { encerrado: true }).then(() => { atividade(g.id, 'encerrou'); fecharModal(); toast('Encerrado 🏁'); trocarTela('grupos'); }); });
 }
 
 // Tocar num gasto (D1): o que espelha um lançamento meu abre o lançamento; o lançado por outra pessoa no app dela
@@ -4148,7 +4304,9 @@ function abrirGasto(id) {
 function formGasto(x) {
   const g = grupo(); if (!g) return;
   const eu = usuario.uid; const novo = !x;
-  x = x || { descricao: '', valor: null, data: C.hojeISO(), categoria: 'Outros', pagadores: { [eu]: 0 }, partes: Object.fromEntries(g.membros.map((u) => [u, 0])), modo: 'igual', pesos: {} };
+  // Gasto novo começa pela divisão padrão do grupo (ex.: casal 60/40), se houver.
+  const pad = g.padrao && g.padrao.modo ? g.padrao : { modo: 'igual', pesos: {} };
+  x = x || { descricao: '', valor: null, data: C.hojeISO(), categoria: 'Outros', pagadores: { [eu]: 0 }, partes: Object.fromEntries(participantes(g).map((u) => [u, 0])), modo: pad.modo, pesos: { ...(pad.pesos || {}) } };
   const pags = Object.keys(x.pagadores || {});
   const varios = pags.length > 1;
   const quem = (u) => esc(nomeEm(g, u));
@@ -4158,17 +4316,18 @@ function formGasto(x) {
   abrirModal(novo ? `Gasto · ${G.tituloGrupo(g, eu)}` : 'Editar gasto', `<form id="f">
     ${campoValor(x.valor, 'Valor total')}
     <label>Descrição</label><input name="descricao" required maxlength="80" autocomplete="off" placeholder="Ex.: Mercado, Aluguel, Pizza" value="${esc(x.descricao)}">
+    <label>Observação <small>(opcional)</small></label><input name="obs" maxlength="140" autocomplete="off" placeholder="Ex.: mesa do aniversário, pago em dinheiro" value="${esc(x.obs || '')}">
     <label>Categoria</label>
     <div class="chips grp-catchips" id="g-cat">${Object.entries(G.CATS_GRUPO).map(([k, ci]) => `<button type="button" class="chip" data-cat="${esc(k)}" aria-pressed="${k === catSel}">${icone(ci.e)} ${esc(k)}</button>`).join('')}</div>
     <div class="linha"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
       <div><label>Acerto em</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
     <p class="vazio-txt grp-nota" id="g-acerto"></p>
     <label>Quem pagou</label>
-    <select name="pagou">${g.membros.map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}${um ? '' : `<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option>`}</select>
-    <div id="g-pags" ${varios ? '' : 'hidden'}>${g.membros.map((u) => `<div class="grp-linha"><span>${quem(u)}</span><input data-pag="${u}" inputmode="decimal" placeholder="0,00" value="${x.pagadores[u] ? String(x.pagadores[u]).replace('.', ',') : ''}"></div>`).join('')}</div>
+    <select name="pagou">${participantes(g).map((u) => `<option value="${u}" ${!varios && pags[0] === u ? 'selected' : ''}>${quem(u)}</option>`).join('')}${um ? '' : `<option value="*" ${varios ? 'selected' : ''}>Várias pessoas</option>`}</select>
+    <div id="g-pags" ${varios ? '' : 'hidden'}>${participantes(g).map((u) => `<div class="grp-linha"><span>${quem(u)}</span><input data-pag="${u}" inputmode="decimal" placeholder="0,00" value="${x.pagadores[u] ? String(x.pagadores[u]).replace('.', ',') : ''}"></div>`).join('')}</div>
     <label>Dividir</label>
     <div class="chips" id="g-modo">${modos.map(([k, t]) => `<button type="button" class="chip" data-modo="${k}" aria-pressed="${x.modo === k}">${t}</button>`).join('')}</div>
-    <div class="grp-parts">${g.membros.map((u) => `<label class="grp-linha"><input type="checkbox" data-part="${u}" ${(x.partes || {})[u] !== undefined ? 'checked' : ''}><span>${quem(u)}</span><input data-peso="${u}" inputmode="decimal" value="${(x.pesos || {})[u] ?? ''}" placeholder="0"></label>`).join('')}</div>
+    <div class="grp-parts">${participantes(g).map((u) => `<label class="grp-linha"><input type="checkbox" data-part="${u}" ${(x.partes || {})[u] !== undefined ? 'checked' : ''}><span>${quem(u)}</span><input data-peso="${u}" inputmode="decimal" value="${(x.pesos || {})[u] ?? ''}" placeholder="0"></label>`).join('')}</div>
     <div class="aviso" id="g-prev"></div>
     ${botoes(!novo)}
   </form>`);
@@ -4214,14 +4373,15 @@ function formGasto(x) {
     if (Math.abs(Object.values(l.pagadores).reduce((t, v) => t + v, 0) - l.valor) > 0.005) { toast('Os pagamentos precisam somar o total'); return; }
     if (!l.partes) { toast('Confira a divisão'); return; }
     store.definirGasto(g.id, x.id || store.novoId(), {
-      descricao: f.get('descricao').trim(), valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
+      descricao: f.get('descricao').trim(), obs: String(f.get('obs') || '').trim(), valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
       pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
       criadoPor: x.criadoPor || eu, criadoEm: x.criadoEm || Date.now(), ...(novo ? {} : { editadoPor: eu }),
       ...(x.autor ? { autor: x.autor } : {}), ...(x.migrado ? { migrado: true } : {}),
     });
+    atividade(g.id, `${novo ? 'lançou' : 'mudou'} ${f.get('descricao').trim()} · ${fmt(l.valor)}${!novo && x.valor !== l.valor ? ` (era ${fmt(x.valor)})` : ''}`);
     fecharModal(); toast(novo ? 'Gasto lançado no grupo' : 'Gasto atualizado');
   });
-  ligarExcluir(() => store.removerGasto(g.id, x.id), () => { store.definirGasto(g.id, x.id, semId(x)); toast('Exclusão desfeita'); });
+  ligarExcluir(() => { atividade(g.id, `apagou ${x.descricao} · ${fmt(x.valor)}`); return store.removerGasto(g.id, x.id); }, () => { store.definirGasto(g.id, x.id, semId(x)); toast('Exclusão desfeita'); });
 }
 
 function carregarQR() {
@@ -4257,9 +4417,29 @@ async function compartilhar(titulo, texto) {
   navigator.clipboard?.writeText(texto).then(() => toast('Texto copiado ✓'), () => toast('Não consegui copiar'));
 }
 
+// Acerto com valor editável (D4): dá para registrar só uma parte (ex.: pagou 100 dos 247,50).
+function acertarParcial(t) {
+  const g = grupo(); if (!g || !t) return;
+  abrirModal('Registrar acerto', `<form id="f">
+    <p class="fech-frase">${esc(nomeEm(g, t.de))} → ${esc(nomeEm(g, t.para))}: falta <b>${fmt(t.valor)}</b>.</p>
+    ${campoValor(t.valor, 'Quanto foi pago')}
+    <div class="aviso" id="ac-prev"></div>
+    <div class="acoes"><button type="button" class="btn" data-a="fechar-modal">Cancelar</button><button class="btn primary">Registrar</button></div></form>`);
+  const form = $('#f');
+  const at = () => { const v = C.parseValor(form.valor.value) || 0; $('#ac-prev').innerHTML = !(v > 0) ? 'Informe o valor.' : v > t.valor + 0.005 ? `<span class="neg">Maior que o que falta (${fmt(t.valor)}).</span>` : v < t.valor - 0.005 ? `Acerto parcial: ainda vão faltar <b>${fmt(C.r2(t.valor - v))}</b>.` : 'Acerta tudo entre os dois.'; };
+  form.addEventListener('input', at); at();
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = C.parseValor(form.valor.value);
+    if (!(v > 0) || v > t.valor + 0.005) { erroCampo(form.valor, `Informe um valor entre R$ 0,01 e ${fmt(t.valor)}`); return; }
+    fecharModal(); registrarAcerto({ ...t, valor: C.r2(v) });
+  });
+}
+
 function registrarAcerto(t) {
   const g = grupo(); if (!g || !t) return;
   const pix = !!(g.pix && g.pix[t.para]);
+  atividade(g.id, `registrou acerto: ${nomeEm(g, t.de)} → ${nomeEm(g, t.para)} ${fmt(t.valor)}`);
   store.acertarGrupo(g.id, { de: t.de, para: t.para, valor: t.valor, data: C.hojeISO(), em: Date.now(), criadoPor: usuario.uid, pix }).then((id) => {
     toast(`${nomeEm(g, t.de)} → ${nomeEm(g, t.para)}: ${fmt(t.valor)} acertado`, () => store.removerAcertoGrupo(g.id, id));
   });
@@ -4289,7 +4469,7 @@ async function abrirConviteGrupo(cod) {
     <div class="acoes"><button class="btn" data-a="fechar-modal">Agora não</button><button class="btn primary" id="grp-entrar">Entrar</button></div>`);
   $('#grp-entrar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
-    try { await store.entrarGrupo(cod, conv, meuNome()); fecharModal(); toast(um ? `Pronto: você e ${conv.nome} dividem as contas` : `Você entrou em ${conv.grupo}`); grpAtual = conv.gid; divAba = um ? '11' : 'grupos'; trocarTela('grupo'); }
+    try { await store.entrarGrupo(cod, conv, meuNome()); fecharModal(); toast(um ? `Pronto: você e ${conv.nome} dividem as contas` : `Você entrou em ${conv.grupo}`); grpAtual = conv.gid; divAba = um ? '11' : 'grupos'; trocarTela('grupo'); setTimeout(() => { if (grpAtual === conv.gid) perguntaAssumir(); }, 1500); }
     catch (e) { b.disabled = false; toast(um && (e.code === 'permission-denied' || /duas pessoas/.test(e.message || '')) ? 'Essa divisão já tem duas pessoas.' : 'Não deu para entrar: ' + (e.code || e.message || e)); }
   });
   return true;
@@ -4385,10 +4565,7 @@ const ACOES = {
     if (!n) return;
     try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome(), null, '1:1'); divAba = '11'; trocarTela('grupo'); setTimeout(convidarGrupo, 300); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
   }, 'Ex.: Rafa, Pedro. Depois mande o convite: a pessoa entra com a conta Google dela e o nome dela aparece aqui.'),
-  'grp-novo': () => campoTexto('Novo grupo', 'Nome do grupo', '', async (n) => {
-    if (!n) return;
-    try { grpAtual = await store.criarGrupo(n.slice(0, 40), meuNome()); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
-  }, 'Ex.: Casa, Viagem para a praia, Futebol. Depois é só convidar as pessoas.'),
+  'grp-novo': () => novoGrupo(),
   'grp-de-conexao': async () => {
     const c = conexaoAtiva(); if (!c) return;
     try { grpAtual = await store.criarGrupo(`Eu e ${nomeOutro(c)}`.slice(0, 40), meuNome(), c); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
@@ -4396,15 +4573,23 @@ const ACOES = {
   'grp-codigo': () => codigoQualquer(),
   'grp-gasto': (id) => abrirGasto(id),
   'grp-simples': (id) => { grpSimples = id === '1'; render(); },
+  'grp-config': () => configGrupo(),
+  'grp-convidados': () => convidadosGrupo(),
+  'grp-conv-del': (k) => tirarConvidado(k),
+  'grp-conv-ren': (k) => { const g = grupo(); if (!g) return; campoTexto('Renomear', 'Nome', g.convidados[k], (v) => { if (v) store.atualizarGrupo(g.id, { [`convidados.${k}`]: v.slice(0, 30) }); }); },
+  'grp-assumir': () => perguntaAssumir(),
+  'grp-assumir-ok': (k) => assumirConvidado(k),
+  'grp-ativ': () => verAtividade(),
+  'grp-encerrar': () => encerrarGrupo(),
   'grp-pix': (k) => { const t = grpInfo(grupo()).transf[Number(k)]; if (t) pagarPix(t); },
   'grp-cobrar': (k) => {
     const g = grupo(); const t = grpInfo(g).transf[Number(k)]; if (!t) return;
     const chave = g.pix && g.pix[usuario.uid];
     const cod = chave ? G.pixCopiaECola({ chave, nome: meuNome(), valor: t.valor, descricao: g.nome }) : '';
-    compartilhar('Pix', `Oi, ${(g.nomes || {})[t.de] || ''}! Do grupo "${g.nome}", ficou ${brl.format(t.valor)} para mim.${cod ? ` Pix copia e cola:\n${cod}` : ''}`);
+    compartilhar('Pix', `Oi, ${nomeEm(g, t.de)}! Do grupo "${g.nome}", ficou ${brl.format(t.valor)} para mim.${cod ? ` Pix copia e cola:\n${cod}` : ''}`);
     if (!chave) toast('Cadastre sua chave Pix no grupo para mandar o código junto');
   },
-  'grp-acertar': (k) => registrarAcerto(grpInfo(grupo()).transf[Number(k)]),
+  'grp-acertar': (k) => acertarParcial(grpInfo(grupo()).transf[Number(k)]),
   'grp-acertar-t': () => { fecharModal(); registrarAcerto(grpPendente); grpPendente = null; },
   'grp-copiar': () => { navigator.clipboard?.writeText(grpCodigo).then(() => toast('Código Pix copiado ✓'), () => toast('Não consegui copiar')); },
   'grp-desacertar': (id) => {
@@ -4415,7 +4600,7 @@ const ACOES = {
   'grp-convidar': () => convidarGrupo(),
   'grp-whats': () => {
     const g = grupo(); const i = grpInfo(g);
-    const nomes = Object.fromEntries(Object.keys(i.sal).map((u) => [u, (g.nomes || {})[u] || 'Alguém']));
+    const nomes = Object.fromEntries(Object.keys(i.sal).map((u) => [u, (g.nomes || {})[u] || (g.convidados || {})[u] || 'Alguém']));
     const txt = G.textoResumo(g.nome, G.simplificar(i.sal), nomes, (v) => brl.format(v)) + (g.publico ? `\n\nAcompanhe: ${location.origin}${location.pathname}?ver=${g.publico}` : '');
     if (navigator.share) compartilhar(g.nome, txt); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
   },

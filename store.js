@@ -1,7 +1,7 @@
 // Camada de dados: Firebase (Auth + Firestore) quando configurado,
 // ou modo local (localStorage) para testes (firebase-config.js vazio ou ?local na URL).
 import { firebaseConfig } from './firebase-config.js';
-import { comTempo } from './rede.js?v=5.23';
+import { comTempo } from './rede.js?v=5.24';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights', 'ofItens', 'ofContas'];
@@ -49,7 +49,7 @@ function criarDivisaoLocal(novoId) {
   const KEY = 'financas-local-div';
   const EU = 'local';
   const OUTRA = { uid: 'local-outra', nome: 'Ana (simulada)' };
-  const ler = () => ({ conexoes: {}, itens: {}, acertos: {}, convites: {}, grupos: {}, gastos: {}, gacertos: {}, gconvites: {}, publicos: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
+  const ler = () => ({ conexoes: {}, itens: {}, acertos: {}, convites: {}, grupos: {}, gastos: {}, gacertos: {}, gconvites: {}, publicos: {}, gativ: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
   const BIA = { uid: 'local-bia', nome: 'Bia (simulada)' };
   const ouvintes = new Set();
   const gravar = (d) => { localStorage.setItem(KEY, JSON.stringify(d)); ouvintes.forEach((f) => f()); };
@@ -63,12 +63,14 @@ function criarDivisaoLocal(novoId) {
     // ----- Grupos (local): a Ana e a Bia são simuladas -----
     assinarGrupos(cb) { return ouvir(() => cb(lista(ler().grupos).filter((g) => g.membros.includes(EU)))); },
     assinarGrupo(gid, cb) { return ouvir(() => { const d = ler(); cb(lista(d.gastos[gid]), lista(d.gacertos[gid])); }); },
-    async criarGrupo(nome, meuNome, de, tipo) {
+    async criarGrupo(nome, meuNome, de, tipo, estilo) {
       const d = ler(); const gid = novoId();
       d.grupos[gid] = de ? { nome, membros: [...de.membros], nomes: { ...de.nomes }, pix: {}, criadoPor: EU, criadoEm: Date.now(), origem: de.id }
-        : { nome, membros: [EU], nomes: { [EU]: meuNome }, pix: {}, criadoPor: EU, criadoEm: Date.now(), ...(tipo ? { tipo } : {}) };
+        : { nome, membros: [EU], nomes: { [EU]: meuNome }, pix: {}, criadoPor: EU, criadoEm: Date.now(), ...(tipo ? { tipo } : {}), ...(estilo ? { estilo } : {}) };
       gravar(d); return gid;
     },
+    async registrarAtividade(gid, a) { const d = ler(); (d.gativ[gid] ||= {})[novoId()] = a; gravar(d); },
+    async lerAtividade(gid, n = 30) { return lista(ler().gativ[gid]).sort((a, b) => b.em - a.em).slice(0, n); },
     async atualizarGrupo(gid, mud) { const d = ler(); const g = d.grupos[gid]; if (!g) return; Object.entries(mud).forEach(([k, v]) => { if (k.includes('.')) { const [a, b] = k.split('.'); (g[a] ||= {})[b] = v; } else g[k] = v; }); gravar(d); },
     async sairGrupo(g) { const d = ler(); const x = d.grupos[g.id]; if (!x) return; x.membros = x.membros.filter((u) => u !== EU); if (!x.membros.length) { delete d.grupos[g.id]; delete d.gastos[g.id]; delete d.gacertos[g.id]; } gravar(d); },
     async conviteGrupo(gid, grupo, nome, tipo) { const d = ler(); const cod = gerarCodigo(); d.gconvites[cod] = { gid, grupo, nome, uid: EU, expira: Date.now() + VALIDADE_CONVITE, ...(tipo ? { tipo } : {}) }; gravar(d); return cod; },
@@ -219,11 +221,17 @@ async function criarStoreFirebase() {
       return () => { u1(); u2(); };
     },
     // de: conexão 1:1 que vira grupo de 2 (a regra confere que os dois são da conexão).
-    async criarGrupo(nome, meuNome, de, tipo) {
+    async criarGrupo(nome, meuNome, de, tipo, estilo) {
       const r = fs.doc(fs.collection(db, 'grupos'));
       await fs.setDoc(r, de ? { nome, membros: [uid, ...de.membros.filter((x) => x !== uid)], nomes: { ...de.nomes }, pix: {}, criadoPor: uid, criadoEm: Date.now(), origem: de.id }
-        : { nome, membros: [uid], nomes: { [uid]: meuNome }, pix: {}, criadoPor: uid, criadoEm: Date.now(), ...(tipo ? { tipo } : {}) });
+        : { nome, membros: [uid], nomes: { [uid]: meuNome }, pix: {}, criadoPor: uid, criadoEm: Date.now(), ...(tipo ? { tipo } : {}), ...(estilo ? { estilo } : {}) });
       return r.id;
+    },
+    // Atividade do grupo (D3): só acrescenta; lê as últimas sob demanda (não fica ouvindo).
+    async registrarAtividade(gid, a) { fs.addDoc(fs.collection(db, 'grupos', gid, 'atividade'), a).catch((e) => console.warn('atividade', e)); },
+    async lerAtividade(gid, n = 30) {
+      const s = await fs.getDocs(fs.query(fs.collection(db, 'grupos', gid, 'atividade'), fs.orderBy('em', 'desc'), fs.limit(n)));
+      return mapear(s);
     },
     async atualizarGrupo(gid, mud) { await fs.updateDoc(fs.doc(db, 'grupos', gid), mud); },
     async sairGrupo(g) {
