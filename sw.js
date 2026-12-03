@@ -1,8 +1,8 @@
 // Service worker: guarda os arquivos do app para abrir rápido e offline.
 // Os dados ficam no cache offline do próprio Firestore.
-const V = '5.17';
+const V = '5.18';
 const CACHE = 'financas-' + V ;
-const ARQUIVOS = ['./', 'index.html', `styles.css?v=${V}`, `app.js?v=${V}`, `store.js?v=${V}`, `calc.js?v=${V}`, `lock.js?v=${V}`, `planos.js?v=${V}`, `planilha.js?v=${V}`, `parser.js?v=${V}`, `icons.js?v=${V}`, `hoje.js?v=${V}`, `folego.js?v=${V}`, `dividas.js?v=${V}`, `ui.js?v=${V}`, `grupos.js?v=${V}`, `caixa.js?v=${V}`, `rede.js?v=${V}`, `turnstile.js?v=${V}`, `ajuda.js?v=${V}`, `caixinhas.js?v=${V}`, 'firebase-config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'];
+const ARQUIVOS = ['./', 'index.html', `styles.css?v=${V}`, `app.js?v=${V}`, `store.js?v=${V}`, `calc.js?v=${V}`, `lock.js?v=${V}`, `planos.js?v=${V}`, `planilha.js?v=${V}`, `parser.js?v=${V}`, `icons.js?v=${V}`, `hoje.js?v=${V}`, `folego.js?v=${V}`, `dividas.js?v=${V}`, `ui.js?v=${V}`, `grupos.js?v=${V}`, `caixa.js?v=${V}`, `rede.js?v=${V}`, `turnstile.js?v=${V}`, `ajuda.js?v=${V}`, `caixinhas.js?v=${V}`, `fechamento.js?v=${V}`, 'firebase-config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

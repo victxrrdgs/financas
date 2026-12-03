@@ -1652,6 +1652,9 @@ function respostaIA(conteudo, viaPorteiro) {
     var dados = 'Dados de hoje (' + hojeSP(0) + '): ' + JSON.stringify(j.totais || {}).slice(0, 6000);
     var texto = j.ia === 'pergunta'
       ? dados + '\n\nPergunta: ' + String(j.pergunta || '').slice(0, 300) + '\n\nResponda em até 4 frases curtas, com o número que importa.'
+      : j.ia === 'fechamento'
+      ? 'Números do mês que acabou de fechar: ' + JSON.stringify(j.totais || {}).slice(0, 6000) +
+        '\n\nEscreva um resumo do mês em até 3 frases curtas, no tom de uma retrospectiva: como foi (sobrou ou faltou), o destaque (categoria ou comparação com o mês anterior, dívidas ou caixinhas) e UMA coisa para fazer no próximo mês.'
       : dados + '\n\nEscreva UM insight do dia em até 2 frases curtas: o fato mais útil (ex.: categoria acima da média, quanto dá por dia até a entrada, risco de faltar) e uma ação concreta.';
     return json({ ok: true, texto: chamarGemini(sistema, texto) });
   } catch (err) {

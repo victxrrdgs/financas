@@ -1200,3 +1200,15 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .bv-ic { flex: none; width: 26px; height: 26px; margin-top: 1px; fill: none; stroke: var(--red); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bv-priv { margin: 18px 2px 0; color: var(--faint); font-size: var(--fs-r); }
 .bv-btn { display: block; width: 100%; min-height: 52px; margin-top: 18px; }
+
+/* ---------- Fechamento em cards (Fase 7) ---------- */
+.retro { display: grid; gap: 10px; margin-top: 4px; }
+.retro-card { display: flex; flex-direction: column; gap: 4px; animation: retro-entra .5s var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
+.retro-big { font-size: var(--fs-t); font-weight: var(--fw-t); letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.retro-big.pos { color: var(--lime); }
+.retro-big.neg { color: var(--red); }
+.retro-sub { color: var(--muted); font-size: var(--fs-r); }
+.retro-ia p { margin: 6px 0 0; color: var(--text-2); font-size: var(--fs-tx); line-height: 1.5; }
+.retro-ia.carregando p { color: var(--faint); }
+@keyframes retro-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .retro-card { animation: none; } }

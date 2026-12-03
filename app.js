@@ -1,21 +1,22 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.17';
-import * as C from './calc.js?v=5.17';
-import * as P from './planos.js?v=5.17';
-import * as L from './lock.js?v=5.17';
-import { interpretar, marcar } from './parser.js?v=5.17';
-import { icone, vigiarEmojis } from './icons.js?v=5.17';
-import * as H from './hoje.js?v=5.17';
-import * as F from './folego.js?v=5.17';
-import * as V from './dividas.js?v=5.17';
-import * as U from './ui.js?v=5.17';
-import * as G from './grupos.js?v=5.17';
-import * as K from './caixa.js?v=5.17';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.17';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.17';
-import * as A from './ajuda.js?v=5.17';
-import * as CX from './caixinhas.js?v=5.17';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.18';
+import * as C from './calc.js?v=5.18';
+import * as P from './planos.js?v=5.18';
+import * as L from './lock.js?v=5.18';
+import { interpretar, marcar } from './parser.js?v=5.18';
+import { icone, vigiarEmojis } from './icons.js?v=5.18';
+import * as H from './hoje.js?v=5.18';
+import * as F from './folego.js?v=5.18';
+import * as V from './dividas.js?v=5.18';
+import * as U from './ui.js?v=5.18';
+import * as G from './grupos.js?v=5.18';
+import * as K from './caixa.js?v=5.18';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.18';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.18';
+import * as A from './ajuda.js?v=5.18';
+import * as CX from './caixinhas.js?v=5.18';
+import * as FE from './fechamento.js?v=5.18';
 
-const VERSAO = '5.17';
+const VERSAO = '5.18';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -672,21 +673,55 @@ const mesAFechar = () => {
   return dias >= 0 && dias < 10 && !(prefs().fechados || []).includes(ant) ? ant : null;
 };
 
+// Números do fechamento (cards e IA). Dívidas comparam com o total guardado no fechamento anterior.
+function dadosRetro(m) {
+  const ds = P.listaDividas(D);
+  const total = C.r2(ds.reduce((t, d) => t + d.saldo, 0));
+  const ini = Math.max(Number(prefs().dividasInicio) || 0, total);
+  const antes = (prefs().retroDiv || {})[C.somarMes(m, -1)];
+  return {
+    nome: C.nomeMes(m), r: C.resumoMes(D, m), rAnt: C.resumoMes(D, C.somarMes(m, -1)),
+    cats: H.categoriasVsMedia(D, m),
+    dividas: ds.length || antes > 0 ? { total, pct: ini > 0 ? Math.max(0, Math.min(100, Math.round((1 - total / ini) * 100))) : 0, antes: antes ?? null } : null,
+    cx: D.metas.length ? { n: D.metas.length, total: C.r2(D.metas.reduce((t, x) => t + (Number(x.guardado) || 0), 0)), noMes: CX.guardadoNoMes(D.transferencias, (d) => C.noMes(d, m)) } : null,
+  };
+}
+// Resumo em texto pela IA, guardado em insights/fech_{mês}; sem resposta, o card some.
+async function fechIA(m, d) {
+  const id = `fech_${m}`;
+  const card = () => $('#fech-ia');
+  const ja = D.insights.find((x) => x.id === id);
+  if (ja) { if (card()) card().querySelector('p').textContent = ja.texto; return; }
+  try {
+    const texto = await iaPedir('fechamento', '', FE.totaisIA(d));
+    await store.definir('insights', id, { texto, criadoEm: Date.now() });
+    const c = card(); if (c) { c.querySelector('p').textContent = texto; c.classList.remove('carregando'); }
+  } catch (e) { console.warn('IA fechamento', e); card()?.remove(); }
+}
+
 function abrirFechamento() {
   const m = mesAFechar(); if (!m) return;
-  const r = C.resumoMes(D, m);
+  const d = dadosRetro(m);
+  const r = d.r;
   const nome = C.nomeMes(m).toLowerCase();
+  const comIA = !prefs().iaDesligada;
+  const ja = D.insights.find((x) => x.id === `fech_${m}`);
   const sobra = Math.max(0, r.sobra);
   const metas = D.metas.filter((x) => Number(x.alvo) > 0 && Number(x.guardado || 0) < Number(x.alvo));
   const estouros = C.orcamentosMes(D, m).filter((o) => o.pct > 100);
   const sugerido = (o) => Math.ceil(o.gasto / 50) * 50;
   abrirModal(`Fechar ${nome}`, `
-    <p class="fech-frase">Em ${nome} entrou <b>${fmt(r.entrou)}</b>, você pagou <b>${fmt(r.pago)}</b> e ${r.sobra >= 0 ? `sobrou <b class="pos">${fmt(r.sobra)}</b>` : `faltou <b class="neg">${fmt(-r.sobra)}</b>`}.</p>
+    <div class="retro">${FE.cards(d, fmt).map((c, i) => `<section class="card g retro-card" style="--i:${i}">
+      <span class="cap">${esc(c.cap)}</span><b class="retro-big ${c.cls || ''}">${esc(c.big)}</b><span class="retro-sub">${esc(c.sub)}</span></section>`).join('')}
+      ${comIA ? `<section class="card g retro-card retro-ia ${ja ? '' : 'carregando'}" id="fech-ia" style="--i:6">
+        <div class="pl-h"><span class="cap">Resumo do mês</span><span class="ia-tag">IA</span></div><p>${ja ? esc(ja.texto) : 'Escrevendo…'}</p></section>` : ''}
+    </div>
     ${sobra > 0 && metas.length ? `<div class="sec-h" style="margin:18px 0 8px"><h3>Guardar a sobra numa caixinha</h3></div>
       <div class="list g">${metas.map((x) => { const v = Math.min(sobra, C.r2(Number(x.alvo) - Number(x.guardado || 0))); return `<div class="pend"><div class="info"><div class="t">${esc(x.nome)}</div><div class="m">${fmt(x.guardado || 0)} de ${fmt(x.alvo)}</div></div><button class="pg" data-a="fech-guardar" data-id="${x.id}" data-v="${v}">Guardar ${fmt(v)}</button></div>`; }).join('')}</div>` : ''}
     ${estouros.length ? `<div class="sec-h" style="margin:18px 0 8px"><h3>Orçamentos que estouraram</h3></div>
       <div class="list g">${estouros.map((o) => `<div class="pend"><div class="info"><div class="t">${esc(o.categoria)}</div><div class="m">gastou ${fmt(o.gasto)} de ${fmt(o.limite)}</div></div><button class="pg" data-a="fech-orc" data-id="${o.id}" data-v="${sugerido(o)}">Ajustar para ${fmt(sugerido(o))}</button></div>`).join('')}</div>` : ''}
     <button class="btn primary big" style="margin-top:18px" data-a="fech-concluir">Concluir</button>`);
+  if (comIA && !ja) fechIA(m, d);
 }
 
 // "Precisa de você": só o que pede ação, na ordem de urgência (máx. 4 na Início).
@@ -1578,11 +1613,11 @@ function iaTotais() {
   };
 }
 
-async function iaPedir(tipo, pergunta = '') {
-  if (modoLocal) { await new Promise((r) => setTimeout(r, 400)); return tipo === 'insight' ? 'Modo local: Restaurantes está 40% acima da média. Segurar o delivery até sexta deixa R$ 60 a mais por dia.' : `Modo local: resposta de teste para "${pergunta}".`; }
+async function iaPedir(tipo, pergunta = '', totais = null) {
+  if (modoLocal) { await new Promise((r) => setTimeout(r, 400)); if (tipo !== 'insight' && tipo !== 'pergunta') return `Modo local: texto de teste para "${tipo}".`; return tipo === 'insight' ? 'Modo local: Restaurantes está 40% acima da média. Segurar o delivery até sexta deixa R$ 60 a mais por dia.' : `Modo local: resposta de teste para "${pergunta}".`; }
   const token = await comTempo(store.tokenId(), 10000, 'IA');
   // O Apps Script tem partida a frio e o Gemini às vezes tenta de novo: 25 s de limite.
-  const r = await buscar(IA_URL, { method: 'POST', body: JSON.stringify({ ia: tipo, token, totais: iaTotais(), pergunta }) }, 25000, 'IA');
+  const r = await buscar(IA_URL, { method: 'POST', body: JSON.stringify({ ia: tipo, token, totais: totais || iaTotais(), pergunta }) }, 25000, 'IA');
   const j = await r.json().catch(() => ({}));
   if (!j.ok || !j.texto) throw new Error(j.erro || 'IA indisponível agora');
   return j.texto;
@@ -2516,7 +2551,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.17');
+    const X = await import('./planilha.js?v=5.18');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4249,7 +4284,13 @@ const ACOES = {
     el.disabled = true; el.textContent = 'Ajustado';
   },
   'fech-concluir': () => {
-    const m = mesAFechar(); if (m) salvarPrefs({ fechados: [...(prefs().fechados || []), m].slice(-24) });
+    const m = mesAFechar();
+    if (m) {
+      // Guarda o total das dívidas para o próximo fechamento mostrar quanto baixou.
+      const tot = C.r2(P.listaDividas(D).reduce((t, x) => t + x.saldo, 0));
+      const rd = Object.fromEntries(Object.entries({ ...(prefs().retroDiv || {}), [m]: tot }).sort().slice(-12));
+      salvarPrefs({ fechados: [...(prefs().fechados || []), m].slice(-24), retroDiv: rd });
+    }
     fecharModal(); toast('Mês fechado');
   },
   'renegociar-fatura': (id) => {
