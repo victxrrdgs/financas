@@ -1,22 +1,22 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.18';
-import * as C from './calc.js?v=5.18';
-import * as P from './planos.js?v=5.18';
-import * as L from './lock.js?v=5.18';
-import { interpretar, marcar } from './parser.js?v=5.18';
-import { icone, vigiarEmojis } from './icons.js?v=5.18';
-import * as H from './hoje.js?v=5.18';
-import * as F from './folego.js?v=5.18';
-import * as V from './dividas.js?v=5.18';
-import * as U from './ui.js?v=5.18';
-import * as G from './grupos.js?v=5.18';
-import * as K from './caixa.js?v=5.18';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.18';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.18';
-import * as A from './ajuda.js?v=5.18';
-import * as CX from './caixinhas.js?v=5.18';
-import * as FE from './fechamento.js?v=5.18';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.19';
+import * as C from './calc.js?v=5.19';
+import * as P from './planos.js?v=5.19';
+import * as L from './lock.js?v=5.19';
+import { interpretar, marcar } from './parser.js?v=5.19';
+import { icone, vigiarEmojis } from './icons.js?v=5.19';
+import * as H from './hoje.js?v=5.19';
+import * as F from './folego.js?v=5.19';
+import * as V from './dividas.js?v=5.19';
+import * as U from './ui.js?v=5.19';
+import * as G from './grupos.js?v=5.19';
+import * as K from './caixa.js?v=5.19';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.19';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.19';
+import * as A from './ajuda.js?v=5.19';
+import * as CX from './caixinhas.js?v=5.19';
+import * as FE from './fechamento.js?v=5.19';
 
-const VERSAO = '5.18';
+const VERSAO = '5.19';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2551,7 +2551,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.18');
+    const X = await import('./planilha.js?v=5.19');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3137,6 +3137,34 @@ function dvListaHTML(ds, sim, modo) {
   }).join('')}</div>`;
 }
 
+// Dica da IA no plano de dívidas: 1 frase sobre qual pagar primeiro, guardada em insights/div_{dia}.
+let dvIaCarregando = false;
+let dvIaFora = '';
+function dvIaHTML(ds, aporte, estrategia) {
+  if (prefs().iaDesligada || ds.length < 2) return '';
+  const id = `div_${C.hojeISO()}`;
+  const ins = D.insights.find((x) => x.id === id);
+  if (!ins) {
+    if (dvIaFora === C.hojeISO()) return '';
+    if (!dvIaCarregando) dvIaPedir(id, ds, aporte, estrategia);
+  }
+  return `<section class="card g ia-card dv-ia"><div class="pl-h"><span class="cap">Dica do dia</span><span class="ia-tag">IA</span></div>
+    <p class="ia-txt ${ins ? '' : 'ia-vazio'}">${ins ? esc(ins.texto) : 'Pensando…'}</p></section>`;
+}
+async function dvIaPedir(id, ds, aporte, estrategia) {
+  dvIaCarregando = true;
+  const totais = {
+    valorMensalParaDividas: aporte, metodoEscolhido: estrategia === 'avalanche' ? 'maior juro primeiro' : 'menor dívida primeiro',
+    dividas: ds.slice(0, 12).map((d) => ({ nome: String(d.nome).slice(0, 40), tipo: d.tipo, saldo: d.saldo, jurosAoMesPct: d.taxa, parcela: d.parcela, parcelasRestantes: d.restantes ?? null })),
+  };
+  try {
+    const texto = await iaPedir('dividas', '', totais);
+    await store.definir('insights', id, { texto, criadoEm: Date.now() });
+  } catch (e) { console.warn('IA dívidas', e); dvIaFora = C.hojeISO(); }
+  dvIaCarregando = false;
+  if (tela === 'dividas') agendarRender();
+}
+
 function telaDividas() {
   const ds = P.listaDividas(D);
   const p = prefs();
@@ -3153,6 +3181,7 @@ function telaDividas() {
   ${dvAbasHTML(modo)}
   ${dvListaHTML(ds, simL, modo)}
   ${jurosMes > 0 ? `<p class="dv-perde">Hoje você perde cerca de <b>${fmt(jurosMes)} por mês</b> só com juros das dívidas rotativas.</p>` : ''}
+  ${dvIaHTML(ds, aporte, estrategia)}
   ${sim.viavel ? dvBlocoHTML(ds, aporte, estrategia) : ''}
   <div class="sec"><div class="sec-h"><h3>Quanto separo por mês</h3></div><div class="card g">
     <form id="f-plano">

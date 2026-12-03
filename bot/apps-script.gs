@@ -1652,6 +1652,9 @@ function respostaIA(conteudo, viaPorteiro) {
     var dados = 'Dados de hoje (' + hojeSP(0) + '): ' + JSON.stringify(j.totais || {}).slice(0, 6000);
     var texto = j.ia === 'pergunta'
       ? dados + '\n\nPergunta: ' + String(j.pergunta || '').slice(0, 300) + '\n\nResponda em até 4 frases curtas, com o número que importa.'
+      : j.ia === 'dividas'
+      ? 'Dívidas da pessoa hoje (juros em % ao mês; parcelado sem juros tem 0): ' + JSON.stringify(j.totais || {}).slice(0, 6000) +
+        '\n\nEm UMA frase curta (até 30 palavras): qual dívida pagar primeiro e por quê (juros, valor ou quitar rápido), usando o nome dela.'
       : j.ia === 'fechamento'
       ? 'Números do mês que acabou de fechar: ' + JSON.stringify(j.totais || {}).slice(0, 6000) +
         '\n\nEscreva um resumo do mês em até 3 frases curtas, no tom de uma retrospectiva: como foi (sobrou ou faltou), o destaque (categoria ou comparação com o mês anterior, dívidas ou caixinhas) e UMA coisa para fazer no próximo mês.'
