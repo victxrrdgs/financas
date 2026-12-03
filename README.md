@@ -1,9 +1,9 @@
-# Minhas Finanças
+# Moss
 
 App web (PWA) para controlar contas a pagar, contas pagas, entradas e quanto sobra no mês.
 Os dados ficam no Firebase (Firestore), sincronizados entre computador e celular, com login Google.
 
-**Abrir:** https://victxrrdgs.github.io/financas/
+**Abrir:** https://mossapp.pages.dev/ (o endereço antigo no GitHub Pages redireciona para cá)
 
 ## Como instalar no celular
 - **Android (Chrome):** abra o link → menu ⋮ → *Adicionar à tela inicial* / *Instalar app*.

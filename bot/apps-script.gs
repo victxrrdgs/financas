@@ -205,7 +205,7 @@ function callbackAviso(acao, p, chat, msg) {
 
 // ---------------- Web app ----------------
 function pagina(corpo) {
-  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:system-ui;max-width:440px;margin:24px auto;padding:0 16px;line-height:1.5">' + corpo + '</div>').setTitle('Bot Minhas Finanças');
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:system-ui;max-width:440px;margin:24px auto;padding:0 16px;line-height:1.5">' + corpo + '</div>').setTitle('Bot Moss');
 }
 function codigoPareamento() {
   var c = PROPS.getProperty('PAREAMENTO');
@@ -427,12 +427,12 @@ function processar(up) {
       if (cod && /^v[a-z0-9]{12,}$/.test(cod)) { vincularChat(chat, cod, up.message.from); return; }
       if (!permitido && (!cod || cod === PROPS.getProperty('PAREAMENTO'))) { PROPS.setProperty('ALLOWED_CHAT', String(chat)); permitido = String(chat); }
       var ok = String(chat) === permitido || !!chatsVinculados()[String(chat)];
-      var rr = responder(chat, ok ? '👋 Bot liberado para você!\n\n' + AJUDA : '🔒 Para usar o bot, abra o app Minhas Finanças → Perfil → <b>Conectar Telegram</b>.');
+      var rr = responder(chat, ok ? '👋 Bot liberado para você!\n\n' + AJUDA : '🔒 Para usar o bot, abra o app Moss → Perfil → <b>Conectar Telegram</b>.');
       console.log('resposta do Telegram: ' + JSON.stringify(rr).slice(0, 200));
       return;
     }
     var uid = uidDoChat(chat);
-    if (!uid) { if (up.message) responder(chat, '🔒 Para usar o bot, abra o app Minhas Finanças → Perfil → <b>Conectar Telegram</b>.'); return; }
+    if (!uid) { if (up.message) responder(chat, '🔒 Para usar o bot, abra o app Moss → Perfil → <b>Conectar Telegram</b>.'); return; }
     UID = uid;
     if (texto === '/sair') { desvincularChat(chat); return; }
     if (up.callback_query) callback(up.callback_query);
@@ -1461,7 +1461,7 @@ function avisoDiario() {
   alvos.forEach(function (a) {
     if (PROPS.getProperty('AVISO_' + a[0]) === hoje) return;
     PROPS.setProperty('AVISO_' + a[0], hoje);
-    try { UID = a[1]; try { gerarRecorrentesBot(); } catch (e) { console.log('recorrentes falhou: ' + e.message); } var t = textoAvisos(true); if (t) responder(a[0], t, botoesAvisos()); if (new Date().getDate() === 1) responder(a[0], textoFechamento(), [[{ text: 'Fechar o mês no app', url: 'https://victxrrdgs.github.io/financas/' }]]); if (new Date().getDay() === 0) responder(a[0], resumoSemanal()); }
+    try { UID = a[1]; try { gerarRecorrentesBot(); } catch (e) { console.log('recorrentes falhou: ' + e.message); } var t = textoAvisos(true); if (t) responder(a[0], t, botoesAvisos()); if (new Date().getDate() === 1) responder(a[0], textoFechamento(), [[{ text: 'Fechar o mês no app', url: 'https://mossapp.pages.dev/' }]]); if (new Date().getDay() === 0) responder(a[0], resumoSemanal()); }
     catch (e) { console.log('aviso falhou p/ chat ' + a[0] + ': ' + e.message); }
   });
   UID = UID_DONO;
@@ -1499,9 +1499,9 @@ function comandoConsulta(chat, texto) {
 // Nome, bio, descrição e menu de comandos do bot (rode uma vez)
 function configurarPerfilBot() {
   var r = [];
-  r.push(tg('setMyName', { name: 'Minhas Finanças' }));
+  r.push(tg('setMyName', { name: 'Moss' }));
   r.push(tg('setMyShortDescription', { short_description: 'Seu assistente financeiro: lance gastos, mande comprovantes e consulte saldo e faturas. 💸' }));
-  r.push(tg('setMyDescription', { description: '💸 Lance gastos escrevendo, como "50 mercado nubank"\n📷 Mande a foto do comprovante e eu leio o valor\n💳 /fatura, /saldo e /hoje para consultar\n☀️ Avisos diários de vencimentos e orçamento\n\nPara começar: app Minhas Finanças → Perfil → Conectar Telegram.' }));
+  r.push(tg('setMyDescription', { description: '💸 Lance gastos escrevendo, como "50 mercado nubank"\n📷 Mande a foto do comprovante e eu leio o valor\n💳 /fatura, /saldo e /hoje para consultar\n☀️ Avisos diários de vencimentos e orçamento\n\nPara começar: app Moss → Perfil → Conectar Telegram.' }));
   r.push(tg('setMyCommands', { commands: [
     { command: 'saldo', description: 'Saldo das contas' },
     { command: 'fatura', description: 'Faturas abertas (ex.: /fatura nubank)' },
@@ -1541,7 +1541,7 @@ function perguntar(chat, texto) {
     var mi = MESES_LONGOS.indexOf(mm[1]) + 1; var ano = Number(hoje.slice(0, 4)) - (mi > Number(hoje.slice(5, 7)) ? 1 : 0);
     ini = ano + '-' + pad(mi) + '-01'; fim = ano + '-' + pad(mi) + '-31'; rotulo = 'em ' + mm[1].replace('marco', 'março');
   }
-  var botao = [[{ text: 'Ver no app', url: 'https://victxrrdgs.github.io/financas/' }]];
+  var botao = [[{ text: 'Ver no app', url: 'https://mossapp.pages.dev/' }]];
   if (/\bmaior (despesa|gasto|compra)\b/.test(t)) {
     var itens = [];
     D.contas.forEach(function (c) { if (!c.excluida && c.pago && c.pagoEm >= ini && c.pagoEm <= fim) itens.push(c); });
@@ -1614,7 +1614,7 @@ var FIREBASE_API_KEY = 'AIzaSyCBe48wnkRjWG5ScCw1pVWxFQsF1Ch_UOs'; // chave públ
 var MODELOS_IA = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']; // os 2.x foram desligados pelo Google
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function uidDoToken(tk) {
-  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(tk || '') }), headers: { Referer: 'https://victxrrdgs.github.io/financas/' }, muteHttpExceptions: true }); // a chave pode ter restrição de site
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(tk || '') }), headers: { Referer: 'https://mossapp.pages.dev/' }, muteHttpExceptions: true }); // a chave pode ter restrição de site
   if (r.getResponseCode() !== 200) return null;
   var u = (JSON.parse(r.getContentText()).users || [])[0];
   return u ? u.localId : null;
@@ -1646,7 +1646,7 @@ function respostaIA(conteudo, viaPorteiro) {
     var n = Number(cache.get(ck) || 0);
     if (n >= 25) return json({ ok: false, erro: 'Limite de perguntas de hoje atingido. Volte amanhã.' });
     cache.put(ck, String(n + 1), 86400);
-    var sistema = 'Você é o assistente do app Minhas Finanças, de uma pessoa no Brasil. Fale em português do Brasil, direto e gentil, sem julgamento. ' +
+    var sistema = 'Você é o assistente do app Moss, de uma pessoa no Brasil. Fale em português do Brasil, direto e gentil, sem julgamento. ' +
       'Use só os números do JSON (valores em reais; "podeGastarHoje" já desconta contas e reserva; "categorias" compara o mês com a média de 3 meses). ' +
       'Não invente números nem lugares. Sem markdown, sem títulos. Não dê recomendação de investimento.';
     var dados = 'Dados de hoje (' + hojeSP(0) + '): ' + JSON.stringify(j.totais || {}).slice(0, 6000);

@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir rápido e offline.
 // Os dados ficam no cache offline do próprio Firestore.
-const V = '5.10';
+const V = '5.11';
 const CACHE = 'financas-' + V ;
 const ARQUIVOS = ['./', 'index.html', `styles.css?v=${V}`, `app.js?v=${V}`, `store.js?v=${V}`, `calc.js?v=${V}`, `lock.js?v=${V}`, `planos.js?v=${V}`, `planilha.js?v=${V}`, `parser.js?v=${V}`, `icons.js?v=${V}`, `hoje.js?v=${V}`, `folego.js?v=${V}`, `dividas.js?v=${V}`, `ui.js?v=${V}`, `grupos.js?v=${V}`, `caixa.js?v=${V}`, `rede.js?v=${V}`, `turnstile.js?v=${V}`, `ajuda.js?v=${V}`, 'firebase-config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'];
 

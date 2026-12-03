@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Minhas Finanças",
-  "short_name": "Finanças",
+  "name": "Moss",
+  "short_name": "Moss",
   "description": "Contas, cartões, orçamentos, metas e quanto sobra no mês.",
   "start_url": "./",
   "scope": "./",

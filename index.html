@@ -1,21 +1,23 @@
 <!DOCTYPE html>
 <html lang="pt-BR" class="abrindo">
 <head>
+  <!-- Endereço antigo (GitHub Pages): manda para o novo mantendo caminho e parâmetros (?grupo=, ?ver=, ?local) -->
+  <script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://mossapp.pages.dev' + location.pathname.replace(/^\/financas/, '') + location.search + location.hash);</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Finanças">
-  <title>Minhas Finanças</title>
+  <meta name="apple-mobile-web-app-title" content="Moss">
+  <title>Moss</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png?v=3">
   <link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5.10">
+  <link rel="stylesheet" href="styles.css?v=5.11">
 </head>
 <body>
   <!-- Abertura: o 1º quadro é igual à tela de abertura do Android (fundo + símbolo no centro). Some sozinha em menos de 1 s. -->
@@ -28,7 +30,7 @@
         <path class="ab-traco" d="M155 355l58-39 37 18 62-76" pathLength="1" stroke-width="20"/>
         <circle cx="349" cy="293" r="17" fill="#fff" stroke="none"/>
       </svg>
-      <div class="ab-nome">Minhas Finanças</div>
+      <div class="ab-nome">Moss</div>
     </div>
   </div>
   <script>setTimeout(() => { document.documentElement.classList.remove('abrindo'); document.getElementById('abertura')?.remove(); }, 1000);</script>
@@ -37,7 +39,7 @@
   <section id="login" class="hidden">
     <div class="login-card g">
       <img class="logo" src="icons/icon-192.png?v=3" alt="">
-      <h1>Minhas Finanças</h1>
+      <h1>Moss</h1>
       <p>Contas, cartões, orçamentos e metas.<br>Sincronizado entre seus aparelhos.</p>
       <button id="btn-login" class="btn primary big">Entrar com Google</button>
       <p id="login-erro" class="erro"></p>
@@ -84,7 +86,7 @@
   <section id="lock" class="hidden">
     <div class="lock-box">
       <img class="logo" src="icons/icon-192.png?v=3" alt="">
-      <h2>Minhas Finanças</h2>
+      <h2>Moss</h2>
       <p id="lock-msg">Digite seu PIN</p>
       <div class="pin-dots" id="pin-dots"></div>
       <div class="pinpad">
@@ -115,6 +117,6 @@
   <div id="toast" class="toast g hidden"></div>
 
   <!-- Ao publicar uma versão nova, aumente o ?v= aqui e nos imports do app.js. -->
-  <script type="module" src="app.js?v=5.10"></script>
+  <script type="module" src="app.js?v=5.11"></script>
 </body>
 </html>

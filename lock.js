@@ -37,7 +37,7 @@ export async function criarBio(nome) {
   const cred = await navigator.credentials.create({
     publicKey: {
       challenge: rnd(32),
-      rp: { name: 'Minhas Finanças', id: location.hostname },
+      rp: { name: 'Moss', id: location.hostname },
       user: { id: rnd(16), name: nome || 'usuario', displayName: nome || 'Usuário' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },

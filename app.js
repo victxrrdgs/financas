@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.10';
-import * as C from './calc.js?v=5.10';
-import * as P from './planos.js?v=5.10';
-import * as L from './lock.js?v=5.10';
-import { interpretar, marcar } from './parser.js?v=5.10';
-import { icone, vigiarEmojis } from './icons.js?v=5.10';
-import * as H from './hoje.js?v=5.10';
-import * as F from './folego.js?v=5.10';
-import * as V from './dividas.js?v=5.10';
-import * as U from './ui.js?v=5.10';
-import * as G from './grupos.js?v=5.10';
-import * as K from './caixa.js?v=5.10';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.10';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.10';
-import * as A from './ajuda.js?v=5.10';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.11';
+import * as C from './calc.js?v=5.11';
+import * as P from './planos.js?v=5.11';
+import * as L from './lock.js?v=5.11';
+import { interpretar, marcar } from './parser.js?v=5.11';
+import { icone, vigiarEmojis } from './icons.js?v=5.11';
+import * as H from './hoje.js?v=5.11';
+import * as F from './folego.js?v=5.11';
+import * as V from './dividas.js?v=5.11';
+import * as U from './ui.js?v=5.11';
+import * as G from './grupos.js?v=5.11';
+import * as K from './caixa.js?v=5.11';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.11';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.11';
+import * as A from './ajuda.js?v=5.11';
 
-const VERSAO = '5.10';
+const VERSAO = '5.11';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2137,7 +2137,7 @@ function telaConta() {
     ${linhaConta('excluir-conta', '⚠️', '#fb7185', 'Excluir conta', '', 'perigo')}
   </div></div>
 
-  <div class="rodape">Minhas Finanças · versão ${VERSAO}<br>${esc(syncStatus)}</div>`;
+  <div class="rodape">Moss · versão ${VERSAO}<br>${esc(syncStatus)}</div>`;
 }
 
 function configTelegram() {
@@ -2356,7 +2356,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.10');
+    const X = await import('./planilha.js?v=5.11');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3233,7 +3233,7 @@ const linkConvite = (cod) => `${location.origin}${location.pathname}?convite=${c
 
 async function compartilharConvite(cod) {
   const url = linkConvite(cod);
-  const texto = `${meuNome()} te convidou para dividir contas no Minhas Finanças. Abra o link e entre com a sua conta Google (código ${cod}):`;
+  const texto = `${meuNome()} te convidou para dividir contas no Moss. Abra o link e entre com a sua conta Google (código ${cod}):`;
   if (navigator.share) {
     try { await navigator.share({ title: 'Dividir contas', text: texto, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -3777,8 +3777,8 @@ async function convidarGrupo() {
     const cod = await store.conviteGrupo(g.id, g.nome, meuNome(), um ? '1:1' : undefined);
     const url = `${location.origin}${location.pathname}?grupo=${cod}${modoLocal && new URLSearchParams(location.search).has('local') ? '&local' : ''}`;
     compartilhar(um ? 'Dividir contas' : `Grupo ${g.nome}`, um
-      ? `${meuNome()} te chamou para dividir as contas, só vocês dois, no Minhas Finanças. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`
-      : `${meuNome()} te chamou para o grupo "${g.nome}" no Minhas Finanças, para dividir as contas. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`);
+      ? `${meuNome()} te chamou para dividir as contas, só vocês dois, no Moss. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`
+      : `${meuNome()} te chamou para o grupo "${g.nome}" no Moss, para dividir as contas. Abra o link e entre com a sua conta Google (código ${cod}, vale 2 dias): ${url}`);
   } catch (e) { toast('Não deu para gerar o convite: ' + (e.message || e)); }
 }
 
@@ -3833,13 +3833,13 @@ async function humanoNoModal() {
 async function mostrarPublico(tok) {
   $('#login').classList.add('hidden'); $('#app').classList.add('hidden');
   const el = $('#publico'); el.classList.remove('hidden');
-  const topo = (t) => `<main><div class="pl-topo"><span class="cap">Minhas Finanças</span><h1>${t}</h1></div><div class="ts"></div></main>`;
+  const topo = (t) => `<main><div class="pl-topo"><span class="cap">Moss</span><h1>${t}</h1></div><div class="ts"></div></main>`;
   if (!modoLocal && !(await verificarHumano(() => { el.innerHTML = topo('Link do grupo'); return el.querySelector('.ts'); }))) {
     el.innerHTML = topo('Não deu para confirmar'); el.querySelector('.ts').innerHTML = '<p class="vazio-txt">Recarregue a página para tentar de novo.</p>'; return;
   }
   let d = null;
   try { d = await store.lerPublico(tok); } catch (e) { console.warn(e); }
-  if (!d) { el.innerHTML = '<main><div class="pl-topo"><span class="cap">Minhas Finanças</span><h1>Link indisponível</h1></div><p class="vazio-txt">Este link foi desligado ou não existe.</p></main>'; return; }
+  if (!d) { el.innerHTML = '<main><div class="pl-topo"><span class="cap">Moss</span><h1>Link indisponível</h1></div><p class="vazio-txt">Este link foi desligado ou não existe.</p></main>'; return; }
   const f = (v) => brl.format(v || 0);
   el.innerHTML = `<main>
     <div class="pl-topo"><span class="cap">Grupo · só leitura</span><h1>${esc(d.nome)}</h1></div>

@@ -1,8 +1,8 @@
 // Exporta a planilha do Excel (.xlsx) formatada. Carregado só quando o usuário pede a planilha.
 // Os números vêm dos mesmos cálculos do app (calc.js e planos.js).
-import * as C from './calc.js?v=5.10';
-import * as P from './planos.js?v=5.10';
-import { carregarScript } from './rede.js?v=5.10';
+import * as C from './calc.js?v=5.11';
+import * as P from './planos.js?v=5.11';
+import { carregarScript } from './rede.js?v=5.11';
 
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const EXCELJS_SRI = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
@@ -114,7 +114,7 @@ export async function gerarPlanilha({ D, ym, nomeCarteira, usuario }) {
   const ExcelJS = await carregarExcelJS();
   C.configurar((D.config.find((x) => x.id === 'prefs')) || {});
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Minhas Finanças'; wb.created = new Date();
+  wb.creator = 'Moss'; wb.created = new Date();
   const mes = C.rotuloMes(ym);
   const hoje = C.hojeISO();
 

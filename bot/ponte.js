@@ -11,7 +11,7 @@
 // Opcional: binding de Rate Limiting "LIMITE" (senão vale o contador em memória abaixo).
 
 const PROJETO = 'minhas-financas-1ed86';
-const ORIGENS = ['https://victxrrdgs.github.io', 'http://localhost:8080'];
+const ORIGENS = ['https://mossapp.pages.dev', 'https://victxrrdgs.github.io', 'http://localhost:8080'];
 const POR_MINUTO = 10;
 const JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
