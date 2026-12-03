@@ -1143,3 +1143,16 @@ button.sw { border: 0; padding: 0; cursor: pointer; min-width: 50px; }
 .of-selo { background: rgba(255, 255, 255, .1); color: var(--text); margin-right: 4px; }
 .cx-dia { font-size: var(--fs-r); font-weight: var(--fw-st); color: var(--muted); margin: 18px 4px 8px; text-transform: uppercase; letter-spacing: .06em; }
 .cx-rep { margin-top: 8px; color: var(--amber); }
+
+/* Ajuda no lugar (Fase UX): "?" ao lado do rótulo, folha por cima do formulário */
+.ajuda-btn { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -3px 0 0 6px; padding: 0; vertical-align: middle; border-radius: 50%; border: 1px solid var(--line-hi); background: transparent; color: var(--muted); font: var(--fw-st) 11px Geist, sans-serif; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.ajuda-btn::after { content: ''; position: absolute; inset: -12px; }
+.ajuda-btn:hover, .ajuda-btn:focus-visible { color: var(--text); border-color: var(--text); }
+.ajuda-modal { z-index: 60; }
+.ajuda-corpo { font-size: var(--fs-tx); font-weight: var(--fw-tx); line-height: 1.5; }
+.ajuda-p { margin: 6px 2px 0; color: var(--text); }
+.ajuda-passos { margin: 14px 0 0; padding: 0; list-style: none; counter-reset: aj; }
+.ajuda-passos li { counter-increment: aj; position: relative; padding: 0 0 12px 34px; color: var(--muted); }
+.ajuda-passos li b { color: var(--text); font-weight: var(--fw-st); }
+.ajuda-passos li::before { content: counter(aj); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-r); color: var(--text); border: 1px solid var(--line-hi); }
+.ajuda-dica { margin: 4px 0 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--stroke); background: rgba(255, 255, 255, .05); color: var(--muted); font-size: var(--fs-r); line-height: 1.45; }

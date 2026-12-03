@@ -12,6 +12,7 @@ import * as G from './grupos.js?v=5.9';
 import * as K from './caixa.js?v=5.9';
 import { comTempo, buscar, carregarScript } from './rede.js?v=5.9';
 import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.9';
+import * as A from './ajuda.js?v=5.9';
 
 const VERSAO = '5.9';
 
@@ -89,6 +90,7 @@ async function iniciar() {
   });
   if (modoLocal) $('#btn-login').textContent = 'Entrar (modo local de teste)';
   ligarEventos();
+  A.ligar();
   atualizarOlho();
   await store.init((u) => { usuario = u; u ? mostrarApp() : mostrarLogin(); });
   store.assinarStatus((s) => { syncStatus = s; });
@@ -1357,7 +1359,7 @@ function telaOF() {
   const ult = Math.max(0, ...D.ofItens.map((i) => Number(i.buscadoEm) || 0));
   return `${subTopo('Perfil · Open Finance', 'conta')}
   <div class="pl-topo"><span class="cap">Meu Pluggy · última busca ${quando(ult)}</span><h1>Seus bancos</h1></div>
-  <p class="vazio-txt">Uma vez por dia, de manhã, eu busco o que mudou nos bancos. Cada gasto novo de uma conta vinculada vai para a caixa de entrada para você confirmar. Só entra o que acontecer a partir do dia do vínculo.</p>
+  <p class="vazio-txt">Uma vez por dia, de manhã, eu busco o que mudou nos bancos. Cada gasto novo de uma conta vinculada vai para a caixa de entrada para você confirmar. Só entra o que acontecer a partir do dia do vínculo. ${A.botao('openFinance')}</p>
   <div class="grp-acoes"><button class="btn primary" data-a="of-buscar" ${ofBuscando ? 'disabled' : ''}>${ofBuscando ? 'Buscando…' : 'Buscar agora'}</button></div>
   ${blocos || '<div class="vazio g"><span class="big">🏦</span>Nenhum banco ainda. Toque em Buscar agora para trazer as contas do Meu Pluggy.</div>'}`;
 }
@@ -1728,7 +1730,7 @@ function formCompra(cp, cardId) {
     <label>Descrição</label><input name="descricao" required maxlength="80" list="dl-hist" autocomplete="off" placeholder="Ex.: Mercado, Tênis, iFood" value="${esc(cp.descricao)}">${datalistHistorico()}
     <div class="linha">
       <div><label>Data da compra</label><input name="data" type="date" required value="${cp.data}"></div>
-      <div><label>Parcelas</label><select name="parcelas">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${i + 1 === Number(cp.parcelas) ? 'selected' : ''}>${i === 0 ? 'À vista' : `${i + 1}x`}</option>`).join('')}</select></div>
+      <div><label>Parcelas ${A.botao('parcelas')}</label><select name="parcelas">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${i + 1 === Number(cp.parcelas) ? 'selected' : ''}>${i === 0 ? 'À vista' : `${i + 1}x`}</option>`).join('')}</select></div>
     </div>
     <div class="linha">
       <div><label>Cartão</label><select name="carteiraId">${cards.map((c) => `<option value="${c.id}" ${c.id === cp.carteiraId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
@@ -1899,23 +1901,23 @@ function formCarteira(c, tipoPadrao) {
     <label>Cor</label>
     <div class="cores">${C.CORES.map((k) => `<label style="background:${k}"><input type="radio" name="cor" value="${k}" ${c.cor === k ? 'checked' : ''}></label>`).join('')}</div>
     <div id="campos-conta">
-      <label>Saldo inicial</label>
+      <label>Saldo inicial ${A.botao('saldoInicial')}</label>
       <div class="seg" style="margin-bottom:8px">
         <label><input type="radio" name="sinal" value="1" ${Number(c.saldoInicial || 0) >= 0 ? 'checked' : ''}>➕ Positivo</label>
         <label><input type="radio" name="sinal" value="-1" ${Number(c.saldoInicial || 0) < 0 ? 'checked' : ''}>➖ Negativo (devendo)</label>
       </div>
       <input name="saldoInicial" inputmode="decimal" placeholder="0,00" value="${Math.abs(Number(c.saldoInicial || 0)).toFixed(2).replace('.', ',')}">
       ${novo ? '' : `<label>🔍 Conferir saldo: quanto o banco mostra hoje? (opcional)</label><input name="saldoReal" inputmode="decimal" placeholder="Saldo no app: ${fmt(C.saldoCarteira(D, c))}">`}
-      <label>Juros do cheque especial (% ao mês, opcional)</label><input name="jurosNegativo" inputmode="decimal" placeholder="Padrão: 8" value="${c.jurosNegativo ? String(c.jurosNegativo).replace('.', ',') : ''}">
+      <label>Juros do cheque especial (% ao mês, opcional) ${A.botao('chequeEspecial')}</label><input name="jurosNegativo" inputmode="decimal" placeholder="Padrão: 8" value="${c.jurosNegativo ? String(c.jurosNegativo).replace('.', ',') : ''}">
       <div class="aviso">Quanto havia nesta conta ao começar a usar o app. Use <b>Negativo</b> se a conta está no cheque especial ou com saldo devedor. Entradas, contas pagas e transferências ligadas a ela atualizam o saldo, que também pode ficar negativo.</div>
     </div>
     <div id="campos-cartao">
-      <label>Limite (opcional)</label><input name="limite" inputmode="decimal" placeholder="0,00" value="${c.limite ? Number(c.limite).toFixed(2).replace('.', ',') : ''}">
+      <label>Limite (opcional) ${A.botao('limite')}</label><input name="limite" inputmode="decimal" placeholder="0,00" value="${c.limite ? Number(c.limite).toFixed(2).replace('.', ',') : ''}">
       <div class="linha">
-        <div><label>Dia do fechamento</label><input name="fechamento" type="number" min="1" max="31" value="${c.fechamento || 1}"></div>
+        <div><label>Dia do fechamento ${A.botao('fechamento')}</label><input name="fechamento" type="number" min="1" max="31" value="${c.fechamento || 1}"></div>
         <div><label>Dia do vencimento</label><input name="vencimento" type="number" min="1" max="31" value="${c.vencimento || 10}"></div>
       </div>
-      <label>Juros do rotativo (% ao mês, opcional)</label><input name="jurosAtraso" inputmode="decimal" placeholder="Ex.: 15,99" value="${c.jurosAtraso ? String(c.jurosAtraso).replace('.', ',') : ''}">
+      <label>Juros do rotativo (% ao mês, opcional) ${A.botao('rotativo')}</label><input name="jurosAtraso" inputmode="decimal" placeholder="Ex.: 15,99" value="${c.jurosAtraso ? String(c.jurosAtraso).replace('.', ',') : ''}">
       <div class="aviso">Está na fatura do banco ("Juros do rotativo" ou "Juros máximos do contrato"). Serve para o app estimar os juros quando uma fatura atrasa e passa para o mês seguinte.</div>
     </div>
     ${botoes(!novo)}
@@ -2159,7 +2161,7 @@ function configApelido() {
 function configInicio() {
   abrirModal('Início do mês financeiro', `<form id="f">
     <div class="aviso" style="margin-top:4px">Se seu salário cai no dia 5, por exemplo, use <b>dia 5</b>: o "mês de novembro" vai de 05/11 a 04/12, e o resumo, os orçamentos e as recorrências seguem esse período.</div>
-    <label>Dia em que o mês começa</label><input name="dia" type="number" min="1" max="28" required value="${C.diaInicio()}">
+    <label>Dia em que o mês começa ${A.botao('mesFinanceiro')}</label><input name="dia" type="number" min="1" max="28" required value="${C.diaInicio()}">
     <div class="aviso" id="prev-dia"></div>
     <div class="acoes"><button class="btn primary">Salvar</button></div></form>`);
   const form = $('#f');
@@ -3088,7 +3090,7 @@ function importarExtrato() {
   abrirModal('Importar extrato ou fatura', `<form id="f">
     <label>Para onde vão os lançamentos?</label>
     <select name="destino">${destinos.map((c) => `<option value="${c.id}">${c.tipo === 'cartao' ? '💳' : '🏦'} ${esc(c.nome)}</option>`).join('')}</select>
-    <label>Arquivo (CSV ou OFX exportado do banco)</label>
+    <label>Arquivo (CSV ou OFX exportado do banco) ${A.botao('extrato')}</label>
     <input name="arq" type="file" accept=".csv,.ofx,.txt,text/csv">
     <div class="aviso">Nada é enviado para fora: o arquivo é lido no seu aparelho. Você revisa tudo antes de importar.</div>
   </form><div id="prev-imp"></div>`);
@@ -3266,7 +3268,7 @@ function blocoConvite() {
   const ate = pend ? new Date(pend.expira) : null;
   return `<div class="card g">
     <div class="lbl">🤝 Dividir contas</div>
-    <div class="val t-st">Conecte com outra pessoa</div>
+    <div class="val t-st">Conecte com outra pessoa ${A.botao('convite')}</div>
     <div class="aviso">Cada um usa a própria conta Google. O que um lança como dividido aparece para o outro, com o saldo de quem deve a quem. O resto das finanças de cada um continua separado.</div>
     ${pend ? `<div class="aviso">⏳ Convite aguardando: <b class="cod">${esc(pend.cod)}</b><br>Vale até ${C.pad(ate.getDate())}/${C.pad(ate.getMonth() + 1)} às ${C.pad(ate.getHours())}:${C.pad(ate.getMinutes())}. A outra pessoa abre o link no celular, entra com a conta Google e toca em Conectar.</div>
       <div class="acoes"><button class="btn" data-a="div-cancelar-convite">Cancelar</button><button class="btn primary" data-a="div-compartilhar">Enviar link</button></div>
@@ -3579,7 +3581,7 @@ function telaGrupos() {
   ].join('');
   const n11 = (c ? 1 : 0) + uns.length;
   return `${subTopo('Mais · Dividir contas', 'mais')}
-  <div class="pl-topo"><span class="cap">Dividir contas</span><h1>${aba === '11' ? 'Com uma pessoa' : 'Em grupo'}</h1></div>
+  <div class="pl-topo"><span class="cap">Dividir contas ${A.botao('convite')}</span><h1>${aba === '11' ? 'Com uma pessoa' : 'Em grupo'}</h1></div>
   ${U.chips([['11', `1:1${n11 ? ` · ${n11}` : ''}`], ['grupos', `Grupos${gs.length ? ` · ${gs.length}` : ''}`]], aba, 'div-aba', 'Tipo de divisão')}
   ${aba === '11' ? `${pessoas || '<p class="vazio-txt grp-vazio">Divida as contas com uma pessoa (namorada, amigo, quem mora com você): meio a meio ou por valor, e cada um vê quanto deve.</p>'}
     <div class="grp-acoes"><button class="btn primary" data-a="grp-11-novo">Nova pessoa</button><button class="btn" data-a="grp-codigo">Entrar com código</button></div>`
@@ -3645,7 +3647,7 @@ function formGasto(x) {
     ${campoValor(x.valor, 'Valor total')}
     <label>Descrição</label><input name="descricao" required maxlength="80" autocomplete="off" placeholder="Ex.: Mercado, Aluguel, Pizza" value="${esc(x.descricao)}">
     <label>Categoria</label><select name="categoria">${optsCategorias(x.categoria)}</select>
-    <div class="linha"><div><label>Pago em</label><input name="data" type="date" required value="${x.data}"></div>
+    <div class="linha"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
       <div><label>Acerto em</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
     <p class="vazio-txt grp-nota" id="g-acerto"></p>
     <label>Quem pagou</label>
