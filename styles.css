@@ -1188,3 +1188,15 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .erro-msg { display: block; margin: 6px 2px 0; color: var(--red); font-size: var(--fs-r); font-weight: var(--fw-r); line-height: 1.35; }
 .sync { position: fixed; top: calc(var(--st) + 10px); right: 14px; z-index: 70; padding: 6px 12px; border-radius: 99px; background: rgba(40, 40, 48, .9); color: var(--text-2); font-size: var(--fs-r); font-weight: var(--fw-r); pointer-events: none; transition: opacity .3s; }
 .sync.off { color: var(--amber); }
+
+/* ---------- Boas-vindas (Fase 8) ---------- */
+.bv { padding: 28px 4px 8px; }
+.bv h1 { margin: 6px 0 22px; }
+.bv-conv { margin: 0 0 18px; padding: 12px 14px; border-radius: var(--r); background: rgba(255, 255, 255, .06); color: var(--text-2); font-size: var(--fs-r); }
+.bv-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bv-card { display: flex; gap: 14px; align-items: flex-start; }
+.bv-card b { display: block; font-size: var(--fs-tx); font-weight: var(--fw-st); }
+.bv-card p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-r); line-height: 1.45; }
+.bv-ic { flex: none; width: 26px; height: 26px; margin-top: 1px; fill: none; stroke: var(--red); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bv-priv { margin: 18px 2px 0; color: var(--faint); font-size: var(--fs-r); }
+.bv-btn { display: block; width: 100%; min-height: 52px; margin-top: 18px; }

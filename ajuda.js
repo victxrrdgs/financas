@@ -211,3 +211,19 @@ export function mostrarPassos(D, dispensado, semCartao = false) {
   const l = (x) => (Array.isArray(x) ? x.length : 0);
   return l(D.contas) + l(D.compras) + l(D.entradas) < 25;
 }
+
+// ----- Boas-vindas: uma vez só, para quem está começando (inclusive quem chega por convite) -----
+export const BOAS_VINDAS = [
+  { t: 'Quanto dá pra gastar hoje', s: 'Juntando contas, cartões e o que vai entrar, o Moss mostra quanto sobra por dia até o próximo dinheiro.',
+    svg: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
+  { t: 'Contas e cartões no lugar', s: 'Avisa antes de vencer, soma parcelas e faturas sozinho e mostra o caminho para sair das dívidas.',
+    svg: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>' },
+  { t: 'Dividir sem conta de cabeça', s: 'Com uma pessoa ou em grupo: quem pagou, quem deve quanto e o Pix pronto para acertar.',
+    svg: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M14 18.5c.5-2 1.6-3 3-3s2.5 1 3 3"/>' },
+];
+
+// Mostra se ainda não foi vista (neste aparelho ou na conta) e a pessoa está começando.
+export function mostrarBoasVindas(D, pf = {}, vistaAqui = false) {
+  if (vistaAqui || pf.bemVindo) return false;
+  return mostrarPassos(D, pf.passosOk, pf.passosSemCartao);
+}

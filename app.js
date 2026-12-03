@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.15';
-import * as C from './calc.js?v=5.15';
-import * as P from './planos.js?v=5.15';
-import * as L from './lock.js?v=5.15';
-import { interpretar, marcar } from './parser.js?v=5.15';
-import { icone, vigiarEmojis } from './icons.js?v=5.15';
-import * as H from './hoje.js?v=5.15';
-import * as F from './folego.js?v=5.15';
-import * as V from './dividas.js?v=5.15';
-import * as U from './ui.js?v=5.15';
-import * as G from './grupos.js?v=5.15';
-import * as K from './caixa.js?v=5.15';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.15';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.15';
-import * as A from './ajuda.js?v=5.15';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.16';
+import * as C from './calc.js?v=5.16';
+import * as P from './planos.js?v=5.16';
+import * as L from './lock.js?v=5.16';
+import { interpretar, marcar } from './parser.js?v=5.16';
+import { icone, vigiarEmojis } from './icons.js?v=5.16';
+import * as H from './hoje.js?v=5.16';
+import * as F from './folego.js?v=5.16';
+import * as V from './dividas.js?v=5.16';
+import * as U from './ui.js?v=5.16';
+import * as G from './grupos.js?v=5.16';
+import * as K from './caixa.js?v=5.16';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.16';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.16';
+import * as A from './ajuda.js?v=5.16';
 
-const VERSAO = '5.15';
+const VERSAO = '5.16';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -151,6 +151,7 @@ function mostrarApp() {
   paradas.push(ouvirGrupos());
   // Link de convite para dividir contas (?convite=código).
   const convG = new URLSearchParams(location.search).get('grupo');
+  viaConvite = convG ? 'grupo' : new URLSearchParams(location.search).has('convite') ? '1:1' : '';
   if (convG) {
     const u = new URL(location.href); u.searchParams.delete('grupo'); history.replaceState(null, '', u);
     setTimeout(() => abrirConviteGrupo(convG.toLowerCase()).then((ok) => { if (!ok) toast('Convite não encontrado'); }), 1800);
@@ -207,6 +208,7 @@ function render() {
   const aba = { caixa: 'inicio', regras: 'mais', dividas: 'planejar', folego: 'planejar', fluxo: 'planejar', relatorios: 'mais', conta: 'mais', dividir: 'mais', grupos: 'mais', grupo: 'mais' }[tela] || tela;
   $$('.dock [data-tela]').forEach((b) => b.classList.toggle('active', b.dataset.tela === aba));
   seloMovimentos();
+  if (tela !== 'inicio' && bvSessao) bvSessao = false;
   const el = $('#conteudo');
   const html = { inicio: telaInicio, lanc: telaLanc, planejar: telaPlanejar, relatorios: telaRelatorios, conta: telaConta, dividas: telaDividas, folego: telaFolego, fluxo: telaFluxo, dividir: telaDividir, mais: telaMais, grupos: telaGrupos, grupo: telaGrupo, caixa: telaCaixa, regras: telaRegras, openfinance: telaOF }[tela]();
   el.innerHTML = html;
@@ -383,6 +385,13 @@ function seletorMes(ano) {
 // "Pode gastar hoje" e "Precisa de você" são sobre hoje; em outro mês, a Hoje vira o resumo daquele mês.
 function telaInicio() {
   if (ym !== C.ymAtual()) return telaOutroMes();
+  if (bvSessao === null && carregado() && A.mostrarBoasVindas(D, prefs(), localStorage.getItem('fin-bv') === '1')) {
+    bvSessao = true;
+    // Conta como vista já ao aparecer: some na próxima abertura mesmo sem tocar em Começar.
+    try { localStorage.setItem('fin-bv', '1'); } catch (e) { /* sem armazenamento */ }
+    setTimeout(() => salvarPrefs({ bemVindo: true }), 0);
+  }
+  if (bvSessao) return boasVindasHTML();
   const r = C.resumoMes(D, ym);
   const rc = modCom() ? C.resumoComissoes(D, ym) : null;
   const previsao = C.r2(r.previsao + (rc ? rc.previstoMes : 0));
@@ -448,6 +457,29 @@ function telaInicio() {
   ${hjCategoriasHTML()}
 
   ${saudeCompacta()}`;
+}
+
+// ----- Boas-vindas (Fase 8): uma tela curta na 1ª entrada; "Começar" leva aos Primeiros passos -----
+let bvSessao = null; // null: ainda não decidido; true: mostrando nesta sessão; false: já passou
+let viaConvite = '';
+const carregado = () => ['config', 'contas', 'compras', 'entradas', 'recorrentes', 'carteiras'].every((c) => srv[c]);
+function boasVindasHTML() {
+  const nome = esc(prefs().apelido || (usuario.displayName || '').split(' ')[0] || '');
+  return `<section class="bv" aria-labelledby="bv-t">
+    ${viaConvite ? `<div class="bv-conv">Você chegou por um convite ${viaConvite === 'grupo' ? 'de grupo' : 'para dividir contas'}. Aceite e depois comece por aqui.</div>` : ''}
+    <span class="cap">Boas-vindas${nome ? `, ${nome}` : ''}</span>
+    <h1 id="bv-t" class="t-t">Seu dinheiro, sem susto.</h1>
+    <ul class="bv-lista">${A.BOAS_VINDAS.map((c) => `<li class="card g bv-card">
+      <svg class="bv-ic" viewBox="0 0 24 24" aria-hidden="true">${c.svg}</svg>
+      <div><b>${c.t}</b><p>${c.s}</p></div></li>`).join('')}</ul>
+    <p class="bv-priv">Seus dados ficam na sua conta, protegidos pelo login do Google.</p>
+    <button class="btn primary bv-btn" data-a="bv-comecar">Começar</button>
+  </section>`;
+}
+function comecarBV() {
+  bvSessao = false; entrar = true; tela = 'inicio'; render();
+  const pp = $('.pp');
+  if (pp) { pp.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('.pp-prox')?.focus({ preventScroll: true }), 400); }
 }
 
 // ----- Primeiros passos (Fase UX): checklist para quem está começando; some quando completo ou dispensado -----
@@ -2463,7 +2495,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.15');
+    const X = await import('./planilha.js?v=5.16');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4168,6 +4200,7 @@ const ACOES = {
   'nova-conta': () => formConta(),
   'passo-fixa': () => { formConta(); const f = $('#f'); if (f && f.repetir) f.repetir.checked = true; },
   'passo-sem-cartao': () => salvarPrefs({ passosSemCartao: true }),
+  'bv-comecar': () => comecarBV(),
   'passos-dispensar': () => { salvarPrefs({ passosOk: true }); toast('Primeiros passos dispensados', () => salvarPrefs({ passosOk: false })); },
   'nova-entrada': () => formEntrada(),
   'nova-compra': (id) => formCompra(null, id),
