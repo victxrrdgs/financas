@@ -40,3 +40,9 @@ test('primeiros passos: financiamento não conta como conta fixa; muitos dados e
   D.contas = Array.from({ length: 30 }, () => ({ recorrenteId: null }));
   assert.equal(A.mostrarPassos(D, false), false);
 });
+
+test('primeiros passos: "não uso cartão" conta o passo como feito', () => {
+  const D = { carteiras: [{ tipo: 'conta' }], recorrentes: [{ tipo: 'conta' }, { tipo: 'entrada' }], contas: [], compras: [{}], entradas: [] };
+  assert.equal(A.mostrarPassos(D, false), true);
+  assert.equal(A.mostrarPassos(D, false, true), false);
+});

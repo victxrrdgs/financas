@@ -1156,3 +1156,27 @@ button.sw { border: 0; padding: 0; cursor: pointer; min-width: 50px; }
 .ajuda-passos li b { color: var(--text); font-weight: var(--fw-st); }
 .ajuda-passos li::before { content: counter(aj); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-r); color: var(--text); border: 1px solid var(--line-hi); }
 .ajuda-dica { margin: 4px 0 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--stroke); background: rgba(255, 255, 255, .05); color: var(--muted); font-size: var(--fs-r); line-height: 1.45; }
+
+/* Primeiros passos (Fase UX): checklist na Hoje para quem está começando */
+.pp { margin-top: 12px; }
+.pp-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pp-h .t-st { margin-top: 4px; }
+.pp-n { font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pp-barra { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .08); margin: 14px 0 6px; overflow: hidden; }
+.pp-barra i { display: block; height: 100%; border-radius: inherit; background: var(--lime); transition: width .5s var(--ease); }
+.pp-lista { list-style: none; margin: 0; padding: 0; }
+.pp-lista li { border-top: 1px solid var(--line); }
+.pp-lista li:first-child { border-top: 0; }
+.pp-item, .pp-ok { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 0; background: transparent; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.pp-item b, .pp-ok b { display: block; font-size: var(--fs-tx); font-weight: var(--fw-st); }
+.pp-item small { display: block; font-size: var(--fs-r); color: var(--muted); margin-top: 2px; }
+.pp-item > span:nth-child(2) { flex: 1; }
+.pp-ck { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-hi); display: grid; place-items: center; font-size: 12px; }
+.pp-prox .pp-ck { border-color: var(--text); }
+.pp-ok { cursor: default; }
+.pp-ok b { color: var(--muted); font-weight: var(--fw-tx); text-decoration: line-through; text-decoration-color: var(--faint); }
+.pp-ok .pp-ck { background: var(--lime); border-color: var(--lime); color: #000; }
+.pp-seta { color: var(--faint); }
+.pp-pular { display: block; min-height: 44px; margin: -6px 0 4px 34px; }
+.pp-dispensar { display: block; min-height: 44px; margin: 4px auto 0; color: var(--muted); }
+.vazio-btn { display: block; width: auto; margin: 14px auto 0; padding: 12px 20px; }

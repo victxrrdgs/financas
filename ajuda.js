@@ -191,12 +191,12 @@ export const PASSOS = [
 ];
 
 // Quais passos já estão feitos, olhando só para os dados.
-export function passosFeitos(D) {
+export function passosFeitos(D, semCartao = false) {
   const l = (x) => (Array.isArray(x) ? x : []);
   const cart = l(D.carteiras);
   return {
     conta: cart.some((c) => c.tipo !== 'cartao'),
-    cartao: cart.some((c) => c.tipo === 'cartao'),
+    cartao: semCartao || cart.some((c) => c.tipo === 'cartao'),
     fixa: l(D.recorrentes).some((r) => r.tipo !== 'entrada' && !r.financiamento) || l(D.contas).some((c) => c.recorrenteId),
     gasto: l(D.compras).length > 0 || l(D.contas).some((c) => !c.recorrenteId),
     renda: l(D.entradas).length > 0 || l(D.recorrentes).some((r) => r.tipo === 'entrada'),
@@ -204,9 +204,9 @@ export function passosFeitos(D) {
 }
 
 // Mostra o checklist só para quem está começando: algo por fazer, não dispensado e pouco dado lançado.
-export function mostrarPassos(D, dispensado) {
+export function mostrarPassos(D, dispensado, semCartao = false) {
   if (dispensado) return false;
-  const feitos = passosFeitos(D);
+  const feitos = passosFeitos(D, semCartao);
   if (PASSOS.every((p) => feitos[p.k])) return false;
   const l = (x) => (Array.isArray(x) ? x.length : 0);
   return l(D.contas) + l(D.compras) + l(D.entradas) < 25;

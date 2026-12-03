@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.9';
-import * as C from './calc.js?v=5.9';
-import * as P from './planos.js?v=5.9';
-import * as L from './lock.js?v=5.9';
-import { interpretar, marcar } from './parser.js?v=5.9';
-import { icone, vigiarEmojis } from './icons.js?v=5.9';
-import * as H from './hoje.js?v=5.9';
-import * as F from './folego.js?v=5.9';
-import * as V from './dividas.js?v=5.9';
-import * as U from './ui.js?v=5.9';
-import * as G from './grupos.js?v=5.9';
-import * as K from './caixa.js?v=5.9';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.9';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.9';
-import * as A from './ajuda.js?v=5.9';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.10';
+import * as C from './calc.js?v=5.10';
+import * as P from './planos.js?v=5.10';
+import * as L from './lock.js?v=5.10';
+import { interpretar, marcar } from './parser.js?v=5.10';
+import { icone, vigiarEmojis } from './icons.js?v=5.10';
+import * as H from './hoje.js?v=5.10';
+import * as F from './folego.js?v=5.10';
+import * as V from './dividas.js?v=5.10';
+import * as U from './ui.js?v=5.10';
+import * as G from './grupos.js?v=5.10';
+import * as K from './caixa.js?v=5.10';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.10';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.10';
+import * as A from './ajuda.js?v=5.10';
 
-const VERSAO = '5.9';
+const VERSAO = '5.10';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -400,6 +400,7 @@ function telaInicio() {
     <span class="h2-sub">${per[1]}</span>
     ${U.chips([['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']], hjPeriodo, 'hj-periodo', 'Período')}`}
   </div>
+  ${passosHTML()}
   ${cxSelo()}
   <section class="card g hj-cartao">
     <button class="hj-explica" data-a="hj-casc" aria-expanded="${hjCasc}" aria-controls="hj-casc"><span>De onde vem esse número</span>${U.SETA}</button>
@@ -422,6 +423,24 @@ function telaInicio() {
   ${hjCategoriasHTML()}
 
   ${saudeCompacta()}`;
+}
+
+// ----- Primeiros passos (Fase UX): checklist para quem está começando; some quando completo ou dispensado -----
+function passosHTML() {
+  const pf = prefs();
+  if (!A.mostrarPassos(D, pf.passosOk, pf.passosSemCartao)) return '';
+  const feitos = A.passosFeitos(D, pf.passosSemCartao);
+  const n = A.PASSOS.filter((x) => feitos[x.k]).length;
+  const prox = A.PASSOS.find((x) => !feitos[x.k]);
+  return `<section class="card g pp" aria-label="Primeiros passos">
+    <div class="pp-h"><div><span class="cap">Primeiros passos</span><div class="t-st">Deixe o app com a sua cara</div></div><span class="pp-n">${n} de ${A.PASSOS.length}</span></div>
+    <div class="pp-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${A.PASSOS.length}" aria-valuenow="${n}"><i style="width:${(n / A.PASSOS.length) * 100}%"></i></div>
+    <ol class="pp-lista">${A.PASSOS.map((x) => feitos[x.k]
+      ? `<li class="pp-ok"><span class="pp-ck" aria-hidden="true">✓</span><span><b>${x.t}</b></span></li>`
+      : `<li><button class="pp-item ${x === prox ? 'pp-prox' : ''}" data-a="${x.a}"${x.id ? ` data-id="${x.id}"` : ''}><span class="pp-ck" aria-hidden="true"></span><span><b>${x.t}</b><small>${x.s}</small></span><span class="pp-seta" aria-hidden="true">→</span></button>
+        ${x.k === 'cartao' ? '<button class="link pp-pular" data-a="passo-sem-cartao">Não uso cartão de crédito</button>' : ''}</li>`).join('')}</ol>
+    <button class="link pp-dispensar" data-a="passos-dispensar">Dispensar</button>
+  </section>`;
 }
 
 // ----- Hoje visual (v4.1): cascata, gráfico de 30 dias, categorias contra a média -----
@@ -706,7 +725,7 @@ function telaLanc() {
     const l = (pagas ? r.pagos : r.abertos).sort(pagas ? (a, b) => (b.pagoEm || '').localeCompare(a.pagoEm || '') : (a, b) => a.data.localeCompare(b.data));
     corpo = l.length
       ? `<div class="total-linha"><span>${plural(l.length, 'conta', 'contas')}</span><span>Total <b>${fmt(C.soma(l))}</b></span></div><div class="list g">${l.map(linhaPagavel).join('')}</div>`
-      : `<div class="vazio g"><span class="big">${pagas ? '🧾' : '🎉'}</span>${pagas ? 'Nenhuma conta paga neste mês ainda' : 'Nada a pagar neste mês.<br>Toque em <b>+</b> para adicionar.'}</div>`;
+      : `<div class="vazio g"><span class="big">${pagas ? '🧾' : '🎉'}</span>${pagas ? 'Nenhuma conta paga neste mês ainda' : 'Nada a pagar neste mês.<br>Cadastre aluguel, luz e outras contas para ver o que vence e quando.'}${pagas ? '' : vazioBtn('Nova conta a pagar', 'nova-conta')}</div>`;
   } else if (sub === 'entradas') {
     const l = [...r.entradas].sort((a, b) => a.data.localeCompare(b.data));
     const tr = D.transferencias.filter((t) => C.noMes(t.data, ym)).sort((a, b) => a.data.localeCompare(b.data));
@@ -719,7 +738,7 @@ function telaLanc() {
             <div class="m">${C.dataBR(e.data)}${e.recorrenteId ? ' · 🔁 todo mês' : ''}${cart ? ' · ' + esc(cart.nome) : ''}</div></div>
             <div class="v pos">+ ${fmt(e.valor)}</div></div>`;
         }).join('')}</div>`
-      : '<div class="vazio g"><span class="big">💰</span>Nenhuma entrada neste mês.<br>Registre salário e outros recebimentos no <b>+</b>.</div>';
+      : `<div class="vazio g"><span class="big">💰</span>Nenhuma entrada neste mês.<br>Registre o salário e outros recebimentos para saber quanto pode gastar.${vazioBtn('Nova entrada', 'nova-entrada')}</div>`;
     if (tr.length) {
       corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3></div><div class="list g">${tr.map((t) => `<div class="row">
         <div class="ic" style="--c:#60a5fa">🔁</div>
@@ -1015,7 +1034,7 @@ function telaPlanejar() {
         <div class="v ${cls === 'red' ? 'neg' : cls === 'amber' ? 'warn' : ''}">${o.pct}%</div>
         <div class="barra ${cls}" style="width:100%;margin-top:4px"><div style="width:${Math.min(100, o.pct)}%"></div></div>
       </div>`;
-    }).join('')}</div>` : '<div class="vazio g"><span class="big">🎯</span>Defina limites de gasto por categoria e acompanhe aqui.</div>'}
+    }).join('')}</div>` : `<div class="vazio g"><span class="big">🎯</span>Defina limites de gasto por categoria e acompanhe aqui.${vazioBtn('Criar orçamento', 'novo-orcamento')}</div>`}
   </div>
 
   <div class="sec">
@@ -1034,7 +1053,7 @@ function telaPlanejar() {
         <div class="v">${fmt(m.guardado)} <span class="t-r" style="color:var(--faint)">de ${fmt(m.alvo)}</span></div>
         <div class="m">${pct >= 100 ? '🎉 Meta atingida!' : `${pct}%${ritmo}`}</div></div>
       </button>`;
-    }).join('') : '<div class="vazio g"><span class="big">🏝️</span>Crie metas como viagem ou reserva de emergência.</div>'}
+    }).join('') : `<div class="vazio g"><span class="big">🏝️</span>Crie metas como viagem ou reserva de emergência.${vazioBtn('Criar meta', 'nova-meta')}</div>`}
   </div>
 
   <div class="sec">
@@ -1049,7 +1068,7 @@ function telaPlanejar() {
       </div>`;
     }).join('')}</div>
     <button class="add-btn" data-a="nova-transf">🔁 Transferir entre contas</button>`
-      : '<div class="vazio g"><span class="big">🏦</span>Cadastre suas contas (Nubank, Itaú, dinheiro…) e cartões para ver o saldo de cada uma.</div>'}
+      : `<div class="vazio g"><span class="big">🏦</span>Cadastre suas contas (Nubank, Itaú, dinheiro…) e cartões para ver o saldo de cada uma.${vazioBtn('Cadastrar conta', 'nova-carteira', 'conta')}</div>`}
   </div>
 
   <div class="sec"><button class="add-btn" data-a="recorrencias">🔁 Gerenciar recorrências</button></div>`;
@@ -1137,6 +1156,7 @@ const dataPadrao = () => (ym === C.ymAtual() ? C.hojeISO() : C.periodo(ym)[0]);
 const optsCategorias = (sel) => [...new Set([...C.listaCategorias(), ...(sel ? [sel] : [])])].map((k) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${C.catInfo(k).e} ${esc(k)}</option>`).join('');
 const optsCarteiras = (sel, nenhuma = 'Nenhuma') => `<option value="">${nenhuma}</option>` + C.contasBancarias(D).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
 const campoValor = (v, lbl = 'Valor') => `<label>${lbl}</label><input name="valor" class="valor-big" required inputmode="decimal" placeholder="R$ 0,00" value="${v ? Number(v).toFixed(2).replace('.', ',') : ''}">`;
+const vazioBtn = (rot, acao, id) => `<button class="btn primary vazio-btn" data-a="${acao}"${id ? ` data-id="${id}"` : ''}>${rot}</button>`;
 const botoes = (podeExcluir) => `<div class="acoes">${podeExcluir ? '<button type="button" class="btn danger" data-excluir>Excluir</button>' : ''}<button class="btn primary">Salvar</button></div>`;
 
 function lerValor(f) {
@@ -2038,7 +2058,7 @@ function gerenciarRecorrencias() {
       ${r.fim ? '' : `<button class="btn danger t-r" style="flex:0;padding:8px 12px" data-encerrar="${r.id}">Encerrar</button>`}
     </div>`).join('')}</div>
     <div class="aviso">Encerrar mantém o que já foi lançado e para de criar depois de ${C.rotuloMes(ym).toLowerCase()}. Para mudar o valor, encerre e crie de novo.</div>`
-    : '<div class="vazio g">Nenhuma recorrência ativa. Ao criar uma conta ou entrada, marque "Repetir todo mês".</div>');
+    : `<div class="vazio g">Nenhuma recorrência ativa. Ao criar uma conta ou entrada, marque "Repetir todo mês".${vazioBtn('Nova conta fixa', 'passo-fixa')}</div>`);
   $$('#modal-corpo [data-encerrar]').forEach((b) => b.addEventListener('click', () => {
     store.atualizar('recorrentes', b.dataset.encerrar, { fim: ym }); fecharModal(); toast('Recorrência encerrada');
   }));
@@ -2336,7 +2356,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.9');
+    const X = await import('./planilha.js?v=5.10');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -2955,7 +2975,7 @@ function telaDividas() {
       <div class="info"><div class="t">${esc(r.descricao)}</div>
       <div class="v">${fmt(r.valor)} <span class="t-r" style="color:var(--faint)">por mês</span></div>
       <div class="m">${i.pagas} de ${i.total} pagas · termina em ${C.rotuloMes(r.fim).toLowerCase()} · faltam ${fmt(i.saldo)}</div></div></button>`; }).join('')
-      : '<div class="vazio g">Cadastre financiamentos (carro, casa, crediário) para acompanhar o saldo devedor e quando termina.</div>'}
+      : `<div class="vazio g">Cadastre financiamentos (carro, casa, crediário) para acompanhar o saldo devedor e quando termina.${vazioBtn('Novo financiamento', 'novo-financiamento')}</div>`}
   </div>`;
 }
 
@@ -4035,6 +4055,9 @@ const ACOES = {
   'lancar-aba': (id) => abrirLancar(id),
   'form-completo': menuNovo,
   'nova-conta': () => formConta(),
+  'passo-fixa': () => { formConta(); const f = $('#f'); if (f && f.repetir) f.repetir.checked = true; },
+  'passo-sem-cartao': () => salvarPrefs({ passosSemCartao: true }),
+  'passos-dispensar': () => { salvarPrefs({ passosOk: true }); toast('Primeiros passos dispensados', () => salvarPrefs({ passosOk: false })); },
   'nova-entrada': () => formEntrada(),
   'nova-compra': (id) => formCompra(null, id),
   'nova-transf': () => formTransf(),
