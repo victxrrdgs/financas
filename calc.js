@@ -82,12 +82,17 @@ export function diasAte(iso) {
   const [ha, hm, hd] = hojeISO().split('-').map(Number);
   return Math.round((new Date(a, m - 1, d) - new Date(ha, hm - 1, hd)) / 86400000);
 }
+// Parser único dos campos de dinheiro: aceita "1.234,5", "1234.50", "1234,50", "R$ 12", "1,234.50".
+// Com vírgula e ponto, o último é o decimal; só pontos em grupos de 3 ("1.234") é milhar.
 export function parseValor(txt) {
-  let s = String(txt ?? '').trim().replace(/[R$\s]/g, '');
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  let s = String(txt ?? '').trim().replace(/r\$|reais|\s/gi, '');
+  const ultV = s.lastIndexOf(','); const ultP = s.lastIndexOf('.');
+  if (ultV >= 0 && ultP >= 0) s = ultV > ultP ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (ultV >= 0) s = /^-?\d{1,3}(,\d{3}){2,}$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
   const v = r2(parseFloat(s));
-  return isFinite(v) && s !== '' ? v : NaN;
+  return isFinite(v) ? v : NaN;
 }
 
 // ---------------- Cartão de crédito ----------------

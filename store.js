@@ -1,7 +1,7 @@
 // Camada de dados: Firebase (Auth + Firestore) quando configurado,
 // ou modo local (localStorage) para testes (firebase-config.js vazio ou ?local na URL).
 import { firebaseConfig } from './firebase-config.js';
-import { comTempo } from './rede.js?v=5.10';
+import { comTempo } from './rede.js?v=5.13';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights', 'ofItens', 'ofContas'];
@@ -29,6 +29,7 @@ function criarStoreLocal() {
       return () => ouvintes.delete(emitir);
     },
     assinarStatus(cb) { cb('Modo local'); },
+    async gravado() {},
     novoId,
     async adicionar(col, dados) { const d = ler(); const id = novoId(); d[col][id] = dados; gravar(d); return id; },
     async definir(col, id, dados) { const d = ler(); d[col][id] = dados; gravar(d); },
@@ -179,6 +180,8 @@ async function criarStoreFirebase() {
       const at = () => cb(navigator.onLine ? 'Sincronizado' : 'Offline');
       window.addEventListener('online', at); window.addEventListener('offline', at); at();
     },
+    // Resolve quando o servidor confirmou tudo o que já foi gravado (offline, espera a internet voltar).
+    gravado: () => fs.waitForPendingWrites(db),
     novoId: () => fs.doc(fs.collection(db, '_')).id,
     // Gravações não são aguardadas: funcionam offline e sincronizam depois.
     async adicionar(c, dados) { const r = fs.doc(col(c)); fs.setDoc(r, dados); return r.id; },

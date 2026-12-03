@@ -1,20 +1,20 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.12';
-import * as C from './calc.js?v=5.12';
-import * as P from './planos.js?v=5.12';
-import * as L from './lock.js?v=5.12';
-import { interpretar, marcar } from './parser.js?v=5.12';
-import { icone, vigiarEmojis } from './icons.js?v=5.12';
-import * as H from './hoje.js?v=5.12';
-import * as F from './folego.js?v=5.12';
-import * as V from './dividas.js?v=5.12';
-import * as U from './ui.js?v=5.12';
-import * as G from './grupos.js?v=5.12';
-import * as K from './caixa.js?v=5.12';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.12';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.12';
-import * as A from './ajuda.js?v=5.12';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.13';
+import * as C from './calc.js?v=5.13';
+import * as P from './planos.js?v=5.13';
+import * as L from './lock.js?v=5.13';
+import { interpretar, marcar } from './parser.js?v=5.13';
+import { icone, vigiarEmojis } from './icons.js?v=5.13';
+import * as H from './hoje.js?v=5.13';
+import * as F from './folego.js?v=5.13';
+import * as V from './dividas.js?v=5.13';
+import * as U from './ui.js?v=5.13';
+import * as G from './grupos.js?v=5.13';
+import * as K from './caixa.js?v=5.13';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.13';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.13';
+import * as A from './ajuda.js?v=5.13';
 
-const VERSAO = '5.12';
+const VERSAO = '5.13';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -64,6 +64,29 @@ function toast(msg, desfazer) {
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), desfazer ? 5000 : 2400);
 }
 
+// Indicador discreto de gravação: "Salvo" some sozinho; sem internet fica "Sem internet · sincroniza depois".
+let gravando = 0;
+function mostrarSync(agora) {
+  const el = $('#sync'); if (!el || modoLocal) return;
+  const off = !navigator.onLine;
+  clearTimeout(mostrarSync._t);
+  el.className = 'sync' + (off ? ' off' : '');
+  el.textContent = off ? (gravando ? 'Sem internet · sincroniza depois' : 'Sem internet') : gravando ? 'Salvando…' : 'Salvo ✓';
+  if (!off && !gravando && !agora) { el.classList.add('hidden'); return; }
+  if (!off && !gravando) mostrarSync._t = setTimeout(() => el.classList.add('hidden'), 1800);
+}
+function vigiarGravacoes() {
+  if (modoLocal) return;
+  for (const m of ['adicionar', 'definir', 'atualizar', 'remover', 'definirGasto', 'removerGasto', 'definirItem', 'atualizarItem', 'removerItem', 'acertarGrupo', 'removerAcertoGrupo']) {
+    const f = store[m]; if (typeof f !== 'function') continue;
+    store[m] = (...args) => {
+      const r = f.apply(store, args); gravando++; mostrarSync();
+      store.gravado().catch(() => {}).finally(() => { gravando = Math.max(0, gravando - 1); mostrarSync(true); });
+      return r;
+    };
+  }
+}
+
 const carteira = (id) => D.carteiras.find((c) => c.id === id);
 function carteiraPadrao() {
   const bancos = C.contasBancarias(D);
@@ -90,10 +113,12 @@ async function iniciar() {
   });
   if (modoLocal) $('#btn-login').textContent = 'Entrar (modo local de teste)';
   ligarEventos();
+  ligarErrosCampo();
   A.ligar();
   atualizarOlho();
   await store.init((u) => { usuario = u; u ? mostrarApp() : mostrarLogin(); });
-  store.assinarStatus((s) => { syncStatus = s; });
+  store.assinarStatus((s) => { syncStatus = s; mostrarSync(); });
+  vigiarGravacoes();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -894,9 +919,9 @@ function formComissao(com) {
     const f = new FormData(form);
     const valorVenda = lerValor(f); if (valorVenda === null) return;
     const percentual = C.parseValor(f.get('percentual'));
-    if (!(percentual >= 0 && percentual <= 100)) { toast('Percentual inválido'); return; }
+    if (!(percentual >= 0 && percentual <= 100)) { erroCampo(form.percentual, 'Use um número de 0 a 100'); return; }
     const total = C.parseValor(form.comissao.value);
-    if (!(total > 0)) { toast('Informe a comissão'); return; }
+    if (!(total > 0)) { erroCampo(form.comissao, 'Informe a comissão'); return; }
     const n = Number(f.get('n')); const d1 = f.get('data1');
     const partes = C.dividir(total, n);
     const datas = datasParcelas(d1, n);
@@ -933,7 +958,7 @@ function configPercentual() {
   $('#f').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const p = C.parseValor(new FormData(ev.target).get('p'));
-    if (!(p >= 0 && p <= 100)) { toast('Percentual inválido'); return; }
+    if (!(p >= 0 && p <= 100)) { erroCampo(ev.target.p, 'Use um número de 0 a 100'); return; }
     salvarPrefs({ percentualComissao: p }); fecharModal(); toast('Salvo');
   });
 }
@@ -1161,18 +1186,73 @@ const botoes = (podeExcluir) => `<div class="acoes">${podeExcluir ? '<button typ
 
 function lerValor(f) {
   const v = C.parseValor(f.get('valor'));
-  if (!(v > 0)) { toast('Informe um valor válido'); return null; }
+  if (!(v > 0)) { erroCampo(campoDoModal('valor'), f.get('valor') ? 'Não entendi o valor. Ex.: 1.234,56' : 'Informe o valor'); return null; }
   return v;
 }
 
+// Erro no próprio campo (borda + texto embaixo, lido pelo leitor de tela); some quando a pessoa volta a digitar.
+const MSG_VALOR = 'Não entendi o valor. Ex.: 1.234,56 ou 1234.56';
+const campoDoModal = (nome) => $(`#modal-corpo [name="${nome}"]`) || $(`[name="${nome}"]`);
+function limparErro(campo) {
+  if (!campo?.classList?.contains('campo-erro')) return;
+  campo.classList.remove('campo-erro'); campo.removeAttribute('aria-invalid');
+  const m = document.getElementById(campo.getAttribute('aria-describedby')); if (m?.classList.contains('erro-msg')) m.remove();
+  campo.removeAttribute('aria-describedby');
+}
+function erroCampo(campo, msg, focar = true) {
+  if (!campo) { toast(msg); return; }
+  limparErro(campo);
+  const m = document.createElement('small'); m.className = 'erro-msg'; m.id = 'erro-' + Math.random().toString(36).slice(2, 8);
+  m.setAttribute('role', 'alert'); m.textContent = msg;
+  campo.classList.add('campo-erro'); campo.setAttribute('aria-invalid', 'true'); campo.setAttribute('aria-describedby', m.id);
+  campo.after(m);
+  if (focar) campo.focus();
+}
+// Campos de dinheiro: confere ao sair do campo; campos obrigatórios mostram o aviso no lugar do balão do navegador.
+function ligarErrosCampo() {
+  document.addEventListener('input', (e) => limparErro(e.target));
+  document.addEventListener('change', (e) => limparErro(e.target));
+  document.addEventListener('focusout', (e) => {
+    const c = e.target;
+    if (c.matches?.('input[inputmode="decimal"]') && c.value.trim() && Number.isNaN(C.parseValor(c.value))) erroCampo(c, MSG_VALOR, false);
+  });
+  let ultimo = 0;
+  document.addEventListener('invalid', (e) => {
+    e.preventDefault();
+    const c = e.target; const agora = Date.now(); const primeiro = agora - ultimo > 300; ultimo = agora;
+    erroCampo(c, c.validity.valueMissing ? 'Preencha este campo' : c.validationMessage, primeiro);
+  }, true);
+}
+
 // Botão "Excluir" pede confirmação com um segundo toque.
-function ligarExcluir(acao) {
+function ligarExcluir(acao, desfazer) {
   const b = $('#modal-corpo [data-excluir]');
   if (!b) return;
   b.addEventListener('click', () => {
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Toque de novo para excluir'; return; }
-    acao(); fecharModal(); toast('Excluído');
+    const desf = desfazer || capturarDesfazer(acao);
+    if (desfazer) acao();
+    fecharModal(); toast('Excluído', desf);
   });
+}
+
+// Roda `acao` anotando o estado anterior de cada documento que ela grava ou apaga; devolve a função que volta tudo.
+const semId = ({ id, ...r }) => r;
+function capturarDesfazer(acao) {
+  const antes = []; const orig = {};
+  const anotar = (c, id) => { if (!antes.some((a) => a.c === c && a.id === id)) { const d = (D[c] || []).find((x) => x.id === id); antes.push({ c, id, d: d && structuredClone(semId(d)) }); } };
+  for (const m of ['remover', 'atualizar', 'definir']) { orig[m] = store[m]; store[m] = (c, id, ...r) => { anotar(c, id); return orig[m](c, id, ...r); }; }
+  orig.removerItem = store.removerItem; const itens = [];
+  store.removerItem = (cid, id) => { const it = divItens.find((i) => i.id === id); if (it) itens.push({ cid, it }); return orig.removerItem(cid, id); };
+  orig.adicionar = store.adicionar; const novos = [];
+  store.adicionar = (c, dados) => { const p = orig.adicionar(c, dados); novos.push(p.then((id) => ({ c, id }))); return p; };
+  try { acao(); } finally { Object.assign(store, orig); }
+  return async () => {
+    antes.forEach(({ c, id, d }) => (d ? store.definir(c, id, d) : store.remover(c, id)));
+    itens.forEach(({ cid, it }) => store.definirItem(cid, it.id, semId(it)));
+    (await Promise.all(novos)).forEach(({ c, id }) => store.remover(c, id));
+    toast('Exclusão desfeita');
+  };
 }
 
 function blocoRecorrente(rec) {
@@ -1854,7 +1934,8 @@ function renegociarFatura(f) {
     ev.preventDefault();
     const g = new FormData(ev.target);
     const n = Number(g.get('n')); const parcela = C.parseValor(g.get('parcela')); const ym1 = g.get('ym');
-    if (!(n >= 1) || !(parcela > 0)) { toast('Informe as parcelas e o valor'); return; }
+    if (!(n >= 1)) { erroCampo(ev.target.n, 'Informe quantas parcelas'); return; }
+    if (!(parcela > 0)) { erroCampo(ev.target.parcela, g.get('parcela') ? MSG_VALOR : 'Informe o valor da parcela'); return; }
     // Data da compra que faz a 1ª parcela cair na fatura escolhida (pela regra de fechamento do cartão).
     const base = new Date(`${C.hojeISO()}T12:00`);
     let data = null;
@@ -2030,7 +2111,7 @@ function formMeta(m) {
     ev.preventDefault();
     const f = new FormData(ev.target);
     const alvo = C.parseValor(f.get('alvo'));
-    if (!(alvo > 0)) { toast('Informe o valor da meta'); return; }
+    if (!(alvo > 0)) { erroCampo(ev.target.alvo, f.get('alvo') ? MSG_VALOR : 'Informe o valor da meta'); return; }
     const cor = ['#c6f432', '#ff7a45', '#a78bfa', '#22d3ee', '#f472b6'][D.metas.length % 5];
     const dados = { nome: f.get('nome').trim(), emoji: f.get('emoji') || '🎯', alvo, prazo: f.get('prazo') || '' };
     if (novo) store.adicionar('metas', { ...dados, cor, guardado: C.parseValor(f.get('guardado')) || 0 });
@@ -2039,7 +2120,7 @@ function formMeta(m) {
   });
   $$('#modal-corpo [data-mov]').forEach((b) => b.addEventListener('click', () => {
     const v = C.parseValor($('#fm [name=mov]').value);
-    if (!(v > 0)) { toast('Informe um valor'); return; }
+    if (!(v > 0)) { erroCampo($('#fm [name=mov]'), 'Informe quanto guardar ou tirar'); return; }
     const novoV = C.r2(Math.max(0, (Number(m.guardado) || 0) + v * Number(b.dataset.mov)));
     store.atualizar('metas', m.id, { guardado: novoV });
     fecharModal();
@@ -2356,7 +2437,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.12');
+    const X = await import('./planilha.js?v=5.13');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => carteira(id)?.nome || '', usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3095,7 +3176,7 @@ function conferirFatura(id) {
   form.addEventListener('input', () => { const v = C.parseValor(form.valor.value); $('#dif').innerHTML = v > 0 ? `Diferença: <b>${fmt(v - f.valor)}</b>. Será lançado um ajuste nesta fatura.` : ''; });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const v = C.parseValor(form.valor.value); if (!(v >= 0)) { toast('Informe o valor'); return; }
+    const v = C.parseValor(form.valor.value); if (!(v >= 0)) { erroCampo(form.valor, form.valor.value ? MSG_VALOR : 'Informe o valor'); return; }
     const dif = C.r2(v - f.valor); if (Math.abs(dif) < 0.01) { fecharModal(); toast('✅ Já está igual ao banco'); return; }
     const [y, m, d] = f.fecha.split('-').map(Number); const x = new Date(y, m - 1, d - 1);
     const data = `${x.getFullYear()}-${C.pad(x.getMonth() + 1)}-${C.pad(x.getDate())}`;
@@ -3425,7 +3506,7 @@ function formDivItem(x, tipo) {
     });
     fecharModal(); toast(novo ? '🤝 Item dividido lançado' : 'Item atualizado');
   });
-  ligarExcluir(() => store.removerItem(c.id, x.id));
+  ligarExcluir(() => store.removerItem(c.id, x.id), () => { store.definirItem(c.id, x.id, semId(x)); toast('Exclusão desfeita'); });
 }
 
 function abrirDivItem(id) {
@@ -3444,7 +3525,7 @@ function abrirDivItem(id) {
     ${x.pagou === eu ? `${nome} deve` : 'Você deve'} <b>${fmt(x.parte)}</b> · lançado por ${meu ? 'você' : nome}
     ${x.pago ? `<br>✅ Acertado em ${C.dataBR(x.pagoEm)}` : ''}</div>
     ${meu && ativa ? '<div class="acoes"><button type="button" class="btn danger" data-excluir>Excluir</button></div>' : ''}`);
-  ligarExcluir(() => store.removerItem(c.id, x.id));
+  ligarExcluir(() => store.removerItem(c.id, x.id), () => { store.definirItem(c.id, x.id, semId(x)); toast('Exclusão desfeita'); });
 }
 
 function acertarTudo() {
@@ -3716,7 +3797,7 @@ function formGasto(x) {
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const l = ler(); const f = new FormData(form);
-    if (!(l.valor > 0)) { toast('Informe um valor válido'); return; }
+    if (!(l.valor > 0)) { erroCampo(form.valor, MSG_VALOR); return; }
     if (Math.abs(Object.values(l.pagadores).reduce((t, v) => t + v, 0) - l.valor) > 0.005) { toast('Os pagamentos precisam somar o total'); return; }
     if (!l.partes) { toast('Confira a divisão'); return; }
     store.definirGasto(g.id, x.id || store.novoId(), {
@@ -3726,7 +3807,7 @@ function formGasto(x) {
     });
     fecharModal(); toast(novo ? 'Gasto lançado no grupo' : 'Gasto atualizado');
   });
-  ligarExcluir(() => store.removerGasto(g.id, x.id));
+  ligarExcluir(() => store.removerGasto(g.id, x.id), () => { store.definirGasto(g.id, x.id, semId(x)); toast('Exclusão desfeita'); });
 }
 
 function carregarQR() {
@@ -3906,7 +3987,11 @@ const ACOES = {
   'grp-acertar': (k) => registrarAcerto(grpInfo(grupo()).transf[Number(k)]),
   'grp-acertar-t': () => { fecharModal(); registrarAcerto(grpPendente); grpPendente = null; },
   'grp-copiar': () => { navigator.clipboard?.writeText(grpCodigo).then(() => toast('Código Pix copiado ✓'), () => toast('Não consegui copiar')); },
-  'grp-desacertar': (id) => { store.removerAcertoGrupo(grpAtual, id); toast('Acerto desfeito'); },
+  'grp-desacertar': (id) => {
+    const gid = grpAtual; const a = (grpDados[gid]?.acertos || []).find((x) => x.id === id);
+    store.removerAcertoGrupo(gid, id);
+    toast('Acerto desfeito', a ? () => store.acertarGrupo(gid, semId(a)) : undefined);
+  },
   'grp-convidar': () => convidarGrupo(),
   'grp-whats': () => {
     const g = grupo(); const i = grpInfo(g);
