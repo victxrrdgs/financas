@@ -1599,8 +1599,13 @@ function ofConferenciaHTML(cart) {
   const oc = ofContaDe(cart.id);
   if (!oc || oc.tipo !== 'conta') return '';
   const cf = K.conferencia(oc.saldo, C.saldoCarteira(D, cart));
-  return cf.ok ? '<span class="of-ok">✓ bate com o banco</span>'
-    : `<span class="of-dif">banco ${fmt(oc.saldo)} · diferença de ${fmt(cf.diferenca)}</span> <button class="of-aj" data-a="of-ajustar" data-id="${cart.id}">Ajustar</button>`;
+  // Data do último dado que o Meu Pluggy trouxe do banco; antigo demais, não sugere ajustar.
+  const it = D.ofItens.find((i) => i.id === oc.itemId) || {};
+  const t = Date.parse(it.atualizado || '') || 0;
+  const de = t ? `${C.dataBR(new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 10))} ${new Date(t).toTimeString().slice(0, 5)}` : 'data desconhecida';
+  if (cf.ok) return `<span class="of-ok">✓ bate com o banco</span> <span class="of-data">· dado de ${de}</span>`;
+  if (K.dadoVelho(it.atualizado)) return `<span class="of-velho">banco ${fmt(oc.saldo)} em ${de} · dado antigo: atualize a conexão no Meu Pluggy</span>`;
+  return `<span class="of-dif">banco ${fmt(oc.saldo)} (${de}) · diferença de ${fmt(cf.diferenca)}</span> <button class="of-aj" data-a="of-ajustar" data-id="${cart.id}">Ajustar</button>`;
 }
 
 function telaOF() {

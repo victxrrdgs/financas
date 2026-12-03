@@ -1252,3 +1252,5 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .as-det-l { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--fs-tx); }
 .as-det-l span:first-child { color: var(--text-2); }
 .as-det .acoes { margin-top: 16px; }
+.of-velho { color: var(--muted); }
+.of-data { color: var(--faint); }

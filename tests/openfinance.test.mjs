@@ -46,3 +46,12 @@ test('carteirasPara: cartão com cartão, conta com banco/dinheiro', () => {
   assert.deepEqual(K.carteirasPara({ tipo: 'cartao' }, carteiras).map((c) => c.id), ['nu']);
   assert.deepEqual(K.carteirasPara({ tipo: 'conta' }, carteiras).map((c) => c.id), ['it', 'din']);
 });
+
+test('dadoVelho: mais de 36 h ou sem data', async () => {
+  const K = await import('../caixa.js');
+  const agora = Date.parse('2026-12-03T12:00:00Z');
+  assert.equal(K.dadoVelho('2026-12-03T08:00:00Z', agora), false);
+  assert.equal(K.dadoVelho('2026-12-01T08:00:00Z', agora), true);
+  assert.equal(K.dadoVelho('', agora), true);
+  assert.equal(K.dadoVelho(agora - 3600000, agora), false);
+});

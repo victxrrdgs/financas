@@ -54,3 +54,9 @@ export const carteirasPara = (ofConta, carteiras) => carteiras.filter((c) => (of
 
 // Regras para a tela: [{ id, chave, categoria }] em ordem alfabética; ignora as sem chave.
 export const listarRegras = (l) => l.filter((r) => r.chave).sort((a, b) => a.chave.localeCompare(b.chave));
+
+// Dado do banco antigo: o Meu Pluggy atualiza ~1x/dia; passou de 36 h (ou sem data), não sugerir ajuste.
+export function dadoVelho(atualizado, agora = Date.now(), horas = 36) {
+  const t = typeof atualizado === 'number' ? atualizado : Date.parse(atualizado || '');
+  return !(t > 0) || agora - t > horas * 3600000;
+}
