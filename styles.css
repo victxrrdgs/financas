@@ -1068,12 +1068,14 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 .grp-qr:empty { display: none; }
 .grp-qr svg { width: 100%; height: auto; display: block; stroke: none; }
 /* D2: visão geral, resumo e categorias de rolê */
-.grp-visao { padding: 16px; margin-top: 14px; }
+.grp-visao { padding: 18px; margin: 14px 0 16px; }
+.grp-visao .grp-pv:last-child { padding-bottom: 0; }
 .grp-vt { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grp-vt > div { display: flex; flex-direction: column; gap: 4px; }
 .grp-vt b { font-size: var(--fs-st); font-weight: var(--fw-st); letter-spacing: -.03em; }
 .grp-visao .grp-pessoas { padding: 0; margin-top: 10px; border-top: 1px solid var(--line); }
-.grp-pv { width: 100%; min-height: 48px; align-items: center; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; text-align: left; cursor: pointer; }
+.grp-pv { width: 100%; min-height: 48px; align-items: center; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.grp-pv span { min-width: 0; }
 .grp-pv:first-child { border-top: 0; }
 .grp-pm { display: block; margin-top: 2px; font-size: var(--fs-r); }
 .grp-cats { padding: 6px 16px 14px; margin-top: 10px; }
