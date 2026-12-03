@@ -217,24 +217,32 @@ export function lancamentosAcerto(gid, gastos, acertos, eu) {
     const partes = dividirCent(Math.abs(liq), n);
     return partes.map((c, k) => ({ g, liq: Math.sign(liq) * c, data: dataParcela(g.acertoEm, k), k, n }));
   }).filter((x) => x.liq !== 0).sort((a, b) => a.data.localeCompare(b.data) || String(a.g.id).localeCompare(String(b.g.id)) || (a.k || 0) - (b.k || 0));
-  const deve = itens.filter((x) => x.liq < 0).reduce((t, x) => t - x.liq, 0);
-  const temRec = itens.filter((x) => x.liq > 0).reduce((t, x) => t + x.liq, 0);
-  const comp = Math.min(deve, temRec);
-  const meus = acertos.filter((a) => a.de === eu).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-  const recs = acertos.filter((a) => a.para === eu).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-  // Data em que o acumulado dos acertos alcança `alvo` (descontada a compensação); sem acerto, a data do próprio item.
-  const quando = (lista, alvo, padrao) => { let s = comp; for (const a of lista) { if (s >= alvo) break; s += cent(a.valor); if (s >= alvo) return a.data || padrao; } return padrao; };
-  const cob = { conta: comp + meus.reduce((t, a) => t + cent(a.valor), 0), entrada: comp + recs.reduce((t, a) => t + cent(a.valor), 0) };
-  const acum = { conta: 0, entrada: 0 };
+  // Sem compensação (v5.28): o que eu devo e o que me devem correm separados; cada lado só fica acertado com
+  // pagamento registrado naquela direção. Pagamento ligado a um gasto (gastoId) quita as parcelas DELE primeiro;
+  // o resto (saldo geral) quita na ordem da data.
+  const lig = { conta: {}, entrada: {} }; const datasLig = {};
+  acertos.filter((a) => a.gastoId).forEach((a) => {
+    const t = a.de === eu ? 'conta' : a.para === eu ? 'entrada' : null; if (!t) return;
+    lig[t][a.gastoId] = (lig[t][a.gastoId] || 0) + cent(a.valor);
+    if (!datasLig[a.gastoId] || (a.data || '') > datasLig[a.gastoId]) datasLig[a.gastoId] = a.data || '';
+  });
+  const soltos = { conta: acertos.filter((a) => a.de === eu && !a.gastoId).sort((a, b) => (a.data || '').localeCompare(b.data || '')),
+    entrada: acertos.filter((a) => a.para === eu && !a.gastoId).sort((a, b) => (a.data || '').localeCompare(b.data || '')) };
+  const pool = { conta: soltos.conta.reduce((t, a) => t + cent(a.valor), 0), entrada: soltos.entrada.reduce((t, a) => t + cent(a.valor), 0) };
+  const usado = { conta: 0, entrada: 0 };
+  // Data em que o acumulado dos pagamentos soltos alcança `alvo`.
+  const quando = (lista, alvo, padrao) => { let s = 0; for (const a of lista) { s += cent(a.valor); if (s >= alvo) return a.data || padrao; } return padrao; };
   const out = [];
   itens.forEach(({ g, liq, data, k, n }) => {
     const tipo = liq < 0 ? 'conta' : 'entrada';
-    acum[tipo] += Math.abs(liq);
+    const precisa = Math.abs(liq);
+    const doLig = Math.min(lig[tipo][g.id] || 0, precisa); if (doLig) lig[tipo][g.id] -= doLig;
+    const doPool = Math.min(pool[tipo], precisa - doLig); pool[tipo] -= doPool; usado[tipo] += doPool;
     if (!g.acertoEm) return;
-    const acertado = acum[tipo] <= cob[tipo];
+    const acertado = doLig + doPool >= precisa;
     out.push({
-      id: `ac_${gid}_${g.id}${k === null || k === undefined ? '' : `_${k + 1}`}`, gastoId: g.id, tipo, valor: real(Math.abs(liq)), data, descricao: `${g.descricao || 'Gasto dividido'}${n ? ` (${k + 1}/${n})` : ''}`, categoria: g.categoria || 'Outros',
-      acertado, acertadoEm: acertado ? quando(tipo === 'conta' ? meus : recs, acum[tipo], data) : null,
+      id: `ac_${gid}_${g.id}${k === null || k === undefined ? '' : `_${k + 1}`}`, gastoId: g.id, tipo, valor: real(precisa), data, descricao: `${g.descricao || 'Gasto dividido'}${n ? ` (${k + 1}/${n})` : ''}`, categoria: g.categoria || 'Outros',
+      acertado, acertadoEm: acertado ? (doPool ? quando(soltos[tipo], usado[tipo], data) : datasLig[g.id] || data) : null,
     });
   });
   return out;
@@ -312,9 +320,8 @@ export function pagamentosPorGasto(acertos, de, para) {
   return out;
 }
 
-// Quanto falta em cada gasto que `de` deve a `para`. Primeiro descontam os pagamentos ligados ao gasto; depois o resto
-// (pagamentos do saldo geral + o que `para` deve a `de` nos outros gastos − o que `para` já pagou a `de`) abate os mais
-// antigos primeiro. Assim a soma do que falta bate com a dívida entre os dois.
+// Quanto falta em cada gasto que `de` deve a `para`. Primeiro descontam os pagamentos ligados ao gasto; depois os
+// pagamentos do saldo geral (de `de` para `para`) abatem os mais antigos primeiro.
 // Devolve [{ gasto, devido, pago (ligado), falta }] dos gastos com dívida, do mais antigo para o mais novo.
 export function emAbertoPorGasto(gastos, acertos, de, para) {
   const ligados = pagamentosPorGasto(acertos, de, para);
@@ -323,9 +330,8 @@ export function emAbertoPorGasto(gastos, acertos, de, para) {
     return { gasto: g, devido, pago, falta: Math.max(0, cent(devido) - cent(pago)) };
   }).filter((x) => x.devido > 0).sort((a, b) => (a.gasto.data || '').localeCompare(b.gasto.data || '') || String(a.gasto.id).localeCompare(String(b.gasto.id)));
   const soma = (l) => l.reduce((t, a) => t + cent(a.valor), 0);
-  const geral = soma(acertos.filter((a) => a.de === de && a.para === para && !a.gastoId));
-  const volta = gastos.reduce((t, g) => t + cent(devidoNoGasto(g, para, de)), 0) - soma(acertos.filter((a) => a.de === para && a.para === de));
-  let pool = geral + Math.max(0, volta);
+  // Só pagamentos de `de` para `para` (sem abater o que `para` deve a `de`: cada lado é controlado à parte).
+  let pool = soma(acertos.filter((a) => a.de === de && a.para === para && !a.gastoId));
   linhas.forEach((x) => { const c = Math.min(pool, x.falta); x.falta -= c; pool -= c; });
   return linhas.map((x) => ({ ...x, falta: real(x.falta) }));
 }

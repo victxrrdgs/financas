@@ -172,10 +172,10 @@ test('grupos: o que falta por gasto abate os mais antigos com o saldo geral', ()
   const l = G.emAbertoPorGasto(gastos, acertos, 'eu', 'rafa');
   const f = Object.fromEntries(l.map((x) => [x.gasto.id, x.falta]));
   assert.equal(f.uber, 0);        // pago com os 15 do saldo geral
-  assert.equal(f.cel + f.pizza, 1010);
-  // A soma do que falta = a dívida entre os dois (porPar).
-  const dev = G.porPar(gastos, acertos).find((x) => x.de === 'eu' && x.para === 'rafa').valor;
-  assert.equal(Math.round(l.reduce((t, x) => t + x.falta, 0) * 100) / 100, dev);
+  assert.equal(f.cel, 1000);      // só o pagamento ligado (o que ela me deve não abate)
+  assert.equal(f.pizza, 40);
+  // Do outro lado: o mercado que ela me deve continua em aberto, mesmo eu devendo mais.
+  assert.equal(G.emAbertoPorGasto(gastos, acertos, 'rafa', 'eu').find((x) => x.gasto.id === 'merc').falta, 30);
 });
 
 test('grupos: gasto parcelado vira uma conta por mês e mostra parcelas pagas', () => {

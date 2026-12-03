@@ -33,18 +33,29 @@ test('acerto parcial quita na ordem da data', () => {
   assert.deepEqual(r.map((x) => [x.gastoId, x.acertado]), [['g1', true], ['g3', false]]);
 });
 
-test('o que devo e o que me devem se compensam', () => {
+test('o que devo e o que me devem correm separados (sem compensação)', () => {
   const a = { id: 'a', data: '2026-12-01', acertoEm: '2026-12-20', pagadores: { eu: 100 }, partes: { eu: 50, x: 50 } };
   const b = { id: 'b', data: '2026-12-02', acertoEm: '2026-12-20', pagadores: { x: 60 }, partes: { eu: 30, x: 30 } };
   const r = Object.fromEntries(lancamentosAcerto('G', [a, b], [], 'eu').map((l) => [l.gastoId, l]));
-  assert.equal(r.b.tipo, 'conta'); assert.equal(r.b.acertado, true);
+  assert.equal(r.b.tipo, 'conta'); assert.equal(r.b.acertado, false);
   assert.equal(r.a.tipo, 'entrada'); assert.equal(r.a.acertado, false);
-  const r2 = lancamentosAcerto('G', [a, b], [{ de: 'x', para: 'eu', valor: 20, data: '2026-12-21' }], 'eu');
-  assert.ok(r2.every((l) => l.acertado));
+  const r2 = Object.fromEntries(lancamentosAcerto('G', [a, b], [{ de: 'x', para: 'eu', valor: 50, data: '2026-12-21' }], 'eu').map((l) => [l.gastoId, l]));
+  assert.equal(r2.a.acertado, true); assert.equal(r2.b.acertado, false);
 });
 
 test('relatórios: com acerto, a parte que eu devo sai daqui (vira conta)', () => {
   assert.equal(minhaParteRelatorio(claro, 'eu'), 0);
   assert.equal(minhaParteRelatorio({ ...claro, acertoEm: undefined }, 'eu'), 70);
   assert.equal(minhaParteRelatorio({ pagadores: { eu: 100 }, partes: { eu: 50 }, acertoEm: 'x' }, 'eu'), 50);
+});
+
+test('pagamento ligado a um gasto quita as parcelas dele, não o gasto mais antigo', () => {
+  const airbnb = { id: 'air', data: '2026-11-28', acertoEm: '2026-11-30', pagadores: { eu: 52 }, partes: { rafa: 52 } };
+  const calca = { id: 'calca', data: '2026-11-08', acertoEm: '2026-12-03', parcelas: 4, pagadores: { eu: 146.72 }, partes: { rafa: 146.72 } };
+  const r = lancamentosAcerto('G', [airbnb, calca], [{ de: 'rafa', para: 'eu', valor: 36.68, gastoId: 'calca', data: '2026-12-03' }], 'eu');
+  const m = Object.fromEntries(r.map((l) => [l.id, l]));
+  assert.equal(m.ac_G_calca_1.acertado, true);
+  assert.equal(m.ac_G_calca_1.acertadoEm, '2026-12-03');
+  assert.equal(m.ac_G_calca_2.acertado, false);
+  assert.equal(m.ac_G_air.acertado, false);
 });

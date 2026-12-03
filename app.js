@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.27';
-import * as C from './calc.js?v=5.27';
-import * as P from './planos.js?v=5.27';
-import * as L from './lock.js?v=5.27';
-import { interpretar, marcar } from './parser.js?v=5.27';
-import { icone, vigiarEmojis } from './icons.js?v=5.27';
-import * as H from './hoje.js?v=5.27';
-import * as F from './folego.js?v=5.27';
-import * as V from './dividas.js?v=5.27';
-import * as U from './ui.js?v=5.27';
-import * as G from './grupos.js?v=5.27';
-import * as K from './caixa.js?v=5.27';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.27';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.27';
-import * as A from './ajuda.js?v=5.27';
-import * as CX from './caixinhas.js?v=5.27';
-import * as FE from './fechamento.js?v=5.27';
-import * as AS from './assinaturas.js?v=5.27';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.28';
+import * as C from './calc.js?v=5.28';
+import * as P from './planos.js?v=5.28';
+import * as L from './lock.js?v=5.28';
+import { interpretar, marcar } from './parser.js?v=5.28';
+import { icone, vigiarEmojis } from './icons.js?v=5.28';
+import * as H from './hoje.js?v=5.28';
+import * as F from './folego.js?v=5.28';
+import * as V from './dividas.js?v=5.28';
+import * as U from './ui.js?v=5.28';
+import * as G from './grupos.js?v=5.28';
+import * as K from './caixa.js?v=5.28';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.28';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.28';
+import * as A from './ajuda.js?v=5.28';
+import * as CX from './caixinhas.js?v=5.28';
+import * as FE from './fechamento.js?v=5.28';
+import * as AS from './assinaturas.js?v=5.28';
 
-const VERSAO = '5.27';
+const VERSAO = '5.28';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2682,7 +2682,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.27');
+    const X = await import('./planilha.js?v=5.28');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4155,7 +4155,7 @@ function telaGrupo() {
     ${gastos.length ? U.chips([['gastos', 'Gastos'], ['resumo', 'Resumo']], grpAba, 'grp-aba', 'Ver gastos ou resumo') : ''}
     ${!gastos.length ? '<p class="vazio-txt">Nenhum gasto ainda. Toque em Gasto para lançar o primeiro.</p>'
       : grpAba === 'resumo' ? resumoGrupoHTML(g, i.gastos) : `<div class="list g">${gastos.slice(0, 40).map(lin).join('')}</div>`}</div>
-  ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}${a.ajuste ? ' · ajuste da atualização' : ''}${a.gastoId ? ` · ${esc(((grpDados[g.id]?.gastos || []).find((y) => y.id === a.gastoId) || {}).descricao || 'gasto apagado')}` : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
+  ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}${a.ajuste ? ' · ajuste da atualização' : ''}${a.compensacao ? ' · compensação (abate o que um deve ao outro)' : ''}${a.compensado ? ` · inclui ${fmt(a.compensado)} compensados` : ''}${a.gastoId ? ` · ${esc(((grpDados[g.id]?.gastos || []).find((y) => y.id === a.gastoId) || {}).descricao || 'gasto apagado')}` : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
   <div class="sec"><div class="sec-h"><h3>Ajustes</h3></div><div class="list g">
     ${linhaConta('grp-pixmeu', '🔑', '#a1a1aa', 'Minha chave Pix', `<span class="val-d">${g.pix && g.pix[eu] ? esc(g.pix[eu]) : 'cadastrar'}</span>`)}
     ${linhaConta('grp-config', estiloDe(g)[0], '#a1a1aa', um ? 'Divisão padrão' : 'Tipo, datas e divisão padrão', `<span class="val-d">${um ? (g.padrao && g.padrao.modo !== 'igual' ? 'personalizada' : 'meio a meio') : estiloDe(g)[1]}</span>`)}
@@ -4310,7 +4310,7 @@ function blocoPagamentosGasto(g, s) {
   if (!temDivida || g.encerrado) return '';
   const prog = progressoHTML(g, s, true);
   return `<div class="grp-pag">${prog ? `<div class="cap">Pagamentos deste gasto</div>${prog}` : ''}
-    <button type="button" class="btn" data-a="grp-parcial-gasto" data-id="${s.id}">Paguei uma parte deste</button></div>`;
+    <button type="button" class="btn" data-a="grp-parcial-gasto" data-id="${s.id}">${Object.keys(s.pagadores || {}).includes(usuario.uid) && !Object.keys(s.partes || {}).every((u) => u === usuario.uid) ? 'Recebi uma parte deste' : 'Paguei uma parte deste'}</button></div>`;
 }
 
 // Tocar num gasto (D1): o que espelha um lançamento meu abre o lançamento; o lançado por outra pessoa no app dela
@@ -4358,7 +4358,7 @@ function formGasto(x) {
     <label>Categoria</label>
     <div class="chips grp-catchips" id="g-cat">${Object.entries(G.CATS_GRUPO).map(([k, ci]) => `<button type="button" class="chip" data-cat="${esc(k)}" aria-pressed="${k === catSel}">${icone(ci.e)} ${esc(k)}</button>`).join('')}</div>
     <div class="linha"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
-      <div><label id="g-ac-lbl">${G.nParcelas(x) > 1 ? '1ª parcela em' : 'Acerto em'}</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
+      <div><label id="g-ac-lbl">${G.nParcelas(x) > 1 ? 'Vencimento da 1ª parcela' : 'Acerto em'}</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
     <label>Parcelas</label><select name="parcelas">${Array.from({ length: 24 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === G.nParcelas(x) ? 'selected' : ''}>${n === 1 ? 'À vista (uma vez só)' : `${n}x`}</option>`).join('')}</select>
     <p class="vazio-txt grp-nota" id="g-acerto"></p>
     <label>Quem pagou</label>
@@ -4430,10 +4430,10 @@ function formGasto(x) {
     // O que muda de mão para mim, e em que mês pesa.
     const liq = C.r2((l.pagadores[eu] || 0) - ((l.partes || {})[eu] || 0));
     const ac = form.acertoEm.value; const np = Number(form.parcelas.value) || 1;
-    $('#g-ac-lbl').textContent = np > 1 ? '1ª parcela em' : 'Acerto em';
+    $('#g-ac-lbl').textContent = np > 1 ? 'Vencimento da 1ª parcela' : 'Acerto em';
     const ult = ac && np > 1 ? G.dataParcela(ac, np - 1) : ac;
     $('#g-acerto').innerHTML = !l.partes || !ac || Math.abs(liq) < 0.005 ? 'Nada muda de mão para você neste gasto.'
-      : np > 1 ? `Vira <b>${np} ${liq < 0 ? 'contas a pagar' : 'entradas'} de ${fmt(Math.abs(liq) / np)}</b>, uma por mês, de ${C.nomeMes(ac.slice(0, 7)).toLowerCase()} a ${C.nomeMes(ult.slice(0, 7)).toLowerCase()}.`
+      : np > 1 ? `Vira <b>${np} ${liq < 0 ? 'contas a pagar' : 'entradas'} de ${fmt(Math.abs(liq) / np)}</b>, uma por mês, de ${C.nomeMes(ac.slice(0, 7)).toLowerCase()} a ${C.nomeMes(ult.slice(0, 7)).toLowerCase()}.<br>Vencimentos: ${Array.from({ length: np }, (_, k) => C.dataBR(G.dataParcela(ac, k))).join(', ')}`
       : liq < 0 ? `Vira <b>conta a pagar de ${fmt(-liq)}</b> em ${C.dataBR(ac)} (pesa em ${C.nomeMes(ac.slice(0, 7)).toLowerCase()}).`
       : `Vira <b>entrada de ${fmt(liq)}</b> em ${C.dataBR(ac)}.`;
   };
@@ -4519,7 +4519,7 @@ function progressoHTML(g, s, completo) {
     const pc = p.devido ? Math.min(1, (p.devido - p.falta) / p.devido) : 1;
     const quem = `${esc(nomeEm(g, p.de))} → ${esc(nomeEm(g, p.para))}`;
     return `<div class="grp-prog">
-      <div class="grp-prog1"><span>${quem}</span><span>${p.falta <= 0.005 ? '✓ quitado' : `pago ${fmt(p.pago)} de ${fmt(p.devido)} · faltam <b>${fmt(p.falta)}</b>`}${p.abatido > 0.005 && p.falta > 0.005 ? ` <small>(${fmt(p.abatido)} abatidos do saldo)</small>` : ''}</span></div>
+      <div class="grp-prog1"><span>${quem}</span><span>${p.falta <= 0.005 ? '✓ quitado' : `pago ${fmt(p.pago)} de ${fmt(p.devido)} · faltam <b>${fmt(p.falta)}</b>`}${p.abatido > 0.005 && p.falta > 0.005 ? ` <small>(${fmt(p.abatido)} pagos pelo saldo geral)</small>` : ''}</span></div>
       <div class="barra"><div style="width:${(pc * 100).toFixed(1)}%"></div></div>
       ${completo ? `<div class="grp-hist">${p.lista.map((a) => `<div><span>${C.dataBR(a.data)}</span><b>${fmt(a.valor)}</b></div>`).join('')}</div>` : ''}</div>`;
   }).join('');
@@ -4561,18 +4561,34 @@ function parcialDoGasto(id) {
   const eu = usuario.uid;
   const pares = Object.keys(s.pagadores || {}).flatMap((p) => Object.keys(s.partes || {}).map((d) => [d, p])).filter(([d, p]) => d !== p && G.devidoNoGasto(s, d, p) > 0.005);
   const par = pares.find(([d, p]) => d === eu || p === eu) || pares[0]; if (!par) { toast('Ninguém deve nada neste gasto'); return; }
+  // Sem compensação: o teto é o que falta nos gastos desta direção (de quem deve para quem pagou).
   const x = grpDados[g.id];
-  const dev = G.porPar(x.gastos, x.acertos).find((y) => y.de === par[0] && y.para === par[1]);
-  if (!dev) { toast('Entre os dois já está tudo acertado'); return; }
-  fecharModal(); acertarParcial(dev, s.id);
+  const falta = C.r2(G.emAbertoPorGasto(x.gastos, x.acertos, par[0], par[1]).reduce((t, y) => t + y.falta, 0));
+  if (!(falta > 0.005)) { toast('Este gasto já está pago'); return; }
+  fecharModal(); acertarParcial({ de: par[0], para: par[1], valor: falta }, s.id);
+}
+
+// "Acertado" quita tudo entre os dois. Se a outra pessoa também tem gastos em aberto com quem paga (ex.: a Rafa deve
+// as parcelas da calça e eu devo o celular), registra a compensação: ela "paga" o que deve e eu pago isso + o líquido.
+// O dinheiro que muda de mão é o mesmo; os dois lados ficam quitados, gasto por gasto.
+function acertarTudoGrupo(t) {
+  const g = grupo(); if (!g || !t) return;
+  const x = grpDados[g.id] || { gastos: [], acertos: [] };
+  const direto = G.eh11(g) || !grpSimples;
+  const volta = direto ? C.r2(G.emAbertoPorGasto(x.gastos, x.acertos, t.para, t.de).reduce((s, y) => s + y.falta, 0)) : 0;
+  if (volta > 0.005) {
+    atividade(g.id, `compensou ${fmt(volta)}: ${nomeEm(g, t.para)} → ${nomeEm(g, t.de)}`);
+    store.acertarGrupo(g.id, { de: t.para, para: t.de, valor: volta, data: C.hojeISO(), em: Date.now(), criadoPor: usuario.uid, compensacao: true });
+  }
+  registrarAcerto({ ...t, valor: C.r2(t.valor + volta), compensado: volta });
 }
 
 function registrarAcerto(t) {
   const g = grupo(); if (!g || !t) return;
   const pix = !!(g.pix && g.pix[t.para]);
   atividade(g.id, `registrou acerto: ${nomeEm(g, t.de)} → ${nomeEm(g, t.para)} ${fmt(t.valor)}${t.gastoNome ? ` (${t.gastoNome})` : ''}`);
-  store.acertarGrupo(g.id, { de: t.de, para: t.para, valor: t.valor, data: C.hojeISO(), em: Date.now(), criadoPor: usuario.uid, pix, ...(t.gastoId ? { gastoId: t.gastoId } : {}) }).then((id) => {
-    toast(`${nomeEm(g, t.de)} → ${nomeEm(g, t.para)}: ${fmt(t.valor)}${t.gastoNome ? ` do ${t.gastoNome}` : ''} registrado`, () => store.removerAcertoGrupo(g.id, id));
+  store.acertarGrupo(g.id, { de: t.de, para: t.para, valor: t.valor, data: C.hojeISO(), em: Date.now(), criadoPor: usuario.uid, pix, ...(t.gastoId ? { gastoId: t.gastoId } : {}), ...(t.compensado ? { compensado: t.compensado } : {}) }).then((id) => {
+    toast(`${nomeEm(g, t.de)} → ${nomeEm(g, t.para)}: ${fmt(C.r2(t.valor - (t.compensado || 0)))}${t.gastoNome ? ` do ${t.gastoNome}` : ''} registrado${t.compensado ? ' (com compensação)' : ''}`, () => store.removerAcertoGrupo(g.id, id));
   });
 }
 
@@ -4720,7 +4736,7 @@ const ACOES = {
     compartilhar('Pix', `Oi, ${nomeEm(g, t.de)}! Do grupo "${g.nome}", ficou ${brl.format(t.valor)} para mim.${cod ? ` Pix copia e cola:\n${cod}` : ''}`);
     if (!chave) toast('Cadastre sua chave Pix no grupo para mandar o código junto');
   },
-  'grp-acertar': (k) => registrarAcerto(grpInfo(grupo()).transf[Number(k)]),
+  'grp-acertar': (k) => acertarTudoGrupo(grpInfo(grupo()).transf[Number(k)]),
   'grp-parcial-gasto': (id) => parcialDoGasto(id),
   'grp-parcial': (k) => acertarParcial(grpInfo(grupo()).transf[Number(k)]),
   'grp-acertar-t': () => { fecharModal(); registrarAcerto(grpPendente); grpPendente = null; },
