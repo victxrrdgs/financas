@@ -1212,3 +1212,5 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .retro-ia.carregando p { color: var(--faint); }
 @keyframes retro-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .retro-card { animation: none; } }
+
+.tr-nota { margin: 8px 4px 0; color: var(--faint); font-size: var(--fs-r); }

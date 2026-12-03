@@ -1,22 +1,22 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.19';
-import * as C from './calc.js?v=5.19';
-import * as P from './planos.js?v=5.19';
-import * as L from './lock.js?v=5.19';
-import { interpretar, marcar } from './parser.js?v=5.19';
-import { icone, vigiarEmojis } from './icons.js?v=5.19';
-import * as H from './hoje.js?v=5.19';
-import * as F from './folego.js?v=5.19';
-import * as V from './dividas.js?v=5.19';
-import * as U from './ui.js?v=5.19';
-import * as G from './grupos.js?v=5.19';
-import * as K from './caixa.js?v=5.19';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.19';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.19';
-import * as A from './ajuda.js?v=5.19';
-import * as CX from './caixinhas.js?v=5.19';
-import * as FE from './fechamento.js?v=5.19';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.20';
+import * as C from './calc.js?v=5.20';
+import * as P from './planos.js?v=5.20';
+import * as L from './lock.js?v=5.20';
+import { interpretar, marcar } from './parser.js?v=5.20';
+import { icone, vigiarEmojis } from './icons.js?v=5.20';
+import * as H from './hoje.js?v=5.20';
+import * as F from './folego.js?v=5.20';
+import * as V from './dividas.js?v=5.20';
+import * as U from './ui.js?v=5.20';
+import * as G from './grupos.js?v=5.20';
+import * as K from './caixa.js?v=5.20';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.20';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.20';
+import * as A from './ajuda.js?v=5.20';
+import * as CX from './caixinhas.js?v=5.20';
+import * as FE from './fechamento.js?v=5.20';
 
-const VERSAO = '5.19';
+const VERSAO = '5.20';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -90,6 +90,16 @@ function vigiarGravacoes() {
 }
 
 const carteira = (id) => D.carteiras.find((c) => c.id === id);
+// Linha de transferência: neutra em Movimentos; com `ref` (tela da conta), mostra se entrou ou saiu dela.
+function linhaTransf(t, ref) {
+  const sai = ref && t.de === ref; const entra = ref && t.para === ref;
+  const tit = ref ? (sai ? `Para ${nomeConta(t.para)}` : `De ${nomeConta(t.de)}`) : `${nomeConta(t.de)} → ${nomeConta(t.para)}`;
+  return `<div class="row clic" ${t.metaId ? `data-a="editar-meta" data-id="${t.metaId}"` : `data-a="editar-transf" data-id="${t.id}"`}>
+    <div class="ic" style="--c:#60a5fa">🔁</div>
+    <div class="info"><div class="t">${esc(tit)}</div><div class="m">${C.dataBR(t.data)}${t.metaId ? ' · caixinha' : ' · transferência'}</div></div>
+    <div class="v ${entra ? 'pos' : ''}">${sai ? '− ' : entra ? '+ ' : ''}${fmt(t.valor)}</div></div>`;
+}
+
 // Nome de conta ou de caixinha (transferências para caixinha usam 'cx:{id}').
 const nomeConta = (id) => (CX.ehCaixinha(id) ? `Caixinha ${D.metas.find((m) => m.id === CX.idCaixinha(id))?.nome || ''}`.trim() : carteira(id)?.nome || '?');
 function carteiraPadrao() {
@@ -809,7 +819,7 @@ function saudeCompacta() {
 
 // ----- Lançamentos -----
 function telaLanc() {
-  const abas = [['apagar', 'A pagar'], ['pagas', 'Pagas'], ['entradas', 'Entradas'], ['cartoes', 'Cartões']];
+  const abas = [['apagar', 'A pagar'], ['pagas', 'Pagas'], ['entradas', 'Entradas'], ['transf', 'Transferências'], ['cartoes', 'Cartões']];
   if (modCom()) abas.push(['comissoes', '💼 Comissões']);
   else if (sub === 'comissoes') sub = 'apagar';
   const pills = `<div class="pills">${abas.map(([k, t]) => `<button class="pill g ${sub === k ? 'active' : ''}" data-a="sub" data-id="${k}">${t}</button>`).join('')}</div>`;
@@ -835,11 +845,15 @@ function telaLanc() {
         }).join('')}</div>`
       : `<div class="vazio g"><span class="big">💰</span>Nenhuma entrada neste mês.<br>Registre o salário e outros recebimentos para saber quanto pode gastar.${vazioBtn('Nova entrada', 'nova-entrada')}</div>`;
     if (tr.length) {
-      corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3></div><div class="list g">${tr.map((t) => `<div class="row">
-        <div class="ic" style="--c:#60a5fa">🔁</div>
-        <div class="info" ${t.metaId ? `data-a="editar-meta" data-id="${t.metaId}"` : `data-a="editar-transf" data-id="${t.id}"`}><div class="t">${esc(nomeConta(t.de))} → ${esc(nomeConta(t.para))}</div><div class="m">${C.dataBR(t.data)}</div></div>
-        <div class="v">${fmt(t.valor)}</div></div>`).join('')}</div></div>`;
+      corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3><button data-a="sub" data-id="transf">Ver todas</button></div><div class="list g">${tr.map((t) => linhaTransf(t)).join('')}</div>
+        <p class="sub tr-nota">Transferências não contam como entrada nem saída.</p></div>`;
     }
+  } else if (sub === 'transf') {
+    const tr = D.transferencias.filter((t) => C.noMes(t.data, ym)).sort((a, b) => b.data.localeCompare(a.data));
+    corpo = `${tr.length ? `<div class="total-linha"><span>${plural(tr.length, 'transferência', 'transferências')}</span><span>Não contam nos totais</span></div>
+      <div class="list g">${tr.map((t) => linhaTransf(t)).join('')}</div>`
+      : `<div class="vazio g"><span class="big">🔁</span>Nenhuma transferência neste mês.<br>Passou dinheiro de uma conta para outra? Registre aqui para os saldos baterem.`}
+      ${C.contasBancarias(D).length >= 2 ? vazioBtn('Nova transferência', 'nova-transf') : ''}${tr.length ? '' : '</div>'}`;
   } else if (sub === 'comissoes') {
     corpo = telaComissoes();
   } else {
@@ -2121,6 +2135,12 @@ function formCarteira(c, tipoPadrao) {
     fecharModal(); toast(novo ? 'Carteira criada' : 'Carteira atualizada');
   });
   ligarExcluir(() => store.remover('carteiras', c.id));
+  // Transferências desta conta (as 10 mais recentes), tocáveis para editar ou excluir.
+  const trs = novo || c.tipo === 'cartao' ? [] : D.transferencias.filter((t) => t.de === c.id || t.para === c.id).sort((a, b) => b.data.localeCompare(a.data));
+  if (trs.length) {
+    $('#modal-corpo').insertAdjacentHTML('beforeend', `<div class="sec"><div class="sec-h"><h3>Transferências</h3></div>
+      <div class="list g">${trs.slice(0, 10).map((t) => linhaTransf(t, c.id)).join('')}</div></div>`);
+  }
   if (!novo && c.tipo === 'cartao' && D.compras.some((x) => x.carteiraId === c.id)) {
     form.insertAdjacentHTML('beforeend', '<div class="aviso">Excluir o cartão esconde as compras dele dos cálculos.</div>');
   }
@@ -2551,7 +2571,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.19');
+    const X = await import('./planilha.js?v=5.20');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
