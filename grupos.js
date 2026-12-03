@@ -172,6 +172,36 @@ export function visaoGeral(fontes, eu, extras = []) {
   };
 }
 
+export const catDePessoal = (k) => DE_PESSOAL[k] || 'Outros';
+
+// D1: a conexão 1:1 antiga vira um 1:1 de grupo. Cada item vira um gasto (pagou tudo quem pagou; a "parte" é de
+// quem não pagou) e cada acerto com valor vira acerto. Ids fixos (cx_…) para não duplicar se rodar de novo.
+// Se o saldo do grupo não bater com o saldo em aberto da conexão (item marcado sem acerto), entra um acerto de ajuste.
+// Devolve { gastos: [[id, dados]], acertos: [[id, dados]] }; quem grava (eu) fica como criadoPor, o autor original em `autor`.
+export function migrarConexao(itens, acertos, eu, outro, agora = Date.now()) {
+  const gastos = itens.filter((x) => Number(x.valor) > 0 && (x.pagou === eu || x.pagou === outro)).map((x) => {
+    const valor = real(cent(x.valor)); const parte = real(Math.min(cent(x.parte), cent(x.valor)));
+    const quem = x.pagou; const devedor = quem === eu ? outro : eu;
+    const partes = { [devedor]: parte }; const resto = real(cent(valor) - cent(parte));
+    if (resto > 0) partes[quem] = resto;
+    const d = {
+      descricao: x.descricao || 'Item dividido', valor, data: x.data || '', categoria: x.categoria || 'Outros', catGrupo: catDePessoal(x.categoria),
+      pagadores: { [quem]: valor }, partes, modo: 'valor', pesos: { ...partes },
+      criadoPor: eu, criadoEm: x.criadoEm || agora, autor: x.criadoPor || null, migrado: true,
+    };
+    if (x.lancado && x.origem && x.criadoPor) Object.assign(d, { origem: x.origem, lancadoPor: x.criadoPor });
+    return [`cx_${x.id}`, d];
+  });
+  const acs = acertos.filter((a) => Number(a.valor) > 0 && [eu, outro].includes(a.de) && [eu, outro].includes(a.para) && a.de !== a.para)
+    .map((a) => [`cx_${a.id}`, { de: a.de, para: a.para, valor: real(cent(a.valor)), data: a.data || '', em: a.em || agora, criadoPor: eu, migrado: true }]);
+  // Saldo em aberto da conexão (positivo = o outro me deve) × saldo do grupo depois da conversão.
+  const alvo = itens.filter((x) => !x.pago).reduce((t, x) => t + (x.pagou === eu ? 1 : -1) * cent(x.parte), 0);
+  const tem = cent(saldos(gastos.map(([, g]) => g), acs.map(([, a]) => a), [eu, outro])[eu] || 0);
+  const dif = alvo - tem;
+  if (dif) acs.push(['cx_ajuste', { de: dif > 0 ? eu : outro, para: dif > 0 ? outro : eu, valor: real(Math.abs(dif)), data: new Date(agora).toISOString().slice(0, 10), em: agora, criadoPor: eu, migrado: true, ajuste: true }]);
+  return { gastos, acertos: acs };
+}
+
 // Gasto dividido com data de acerto (v5.6): o dinheiro que muda de mão vira lançamento meu no dia do acerto.
 // Por gasto com `acertoEm`: líquido = o que paguei − a minha parte. Negativo → conta a pagar; positivo → entrada.
 // Quitação em ordem de data (gastos sem acertoEm também consomem, por serem mais antigos):

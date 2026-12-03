@@ -57,12 +57,20 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros', 'saiu'])
         && request.resource.data.membros == resource.data.membros.removeAll([request.auth.uid])
         && request.resource.data.saiu == request.auth.uid;
+      // D1: um dos dois marca a conexão como migrada para o 1:1 de grupo que nasceu dela (uma vez só).
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.membros
+        && !('migradoPara' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['migradoPara'])
+        && request.resource.data.migradoPara is string
+        && get(/databases/$(database)/documents/grupos/$(request.resource.data.migradoPara)).data.origem == cid;
       // Quem ficou sozinho pode apagar o histórico.
       allow delete: if request.auth != null && resource.data.membros == [request.auth.uid];
 
       match /itens/{iid} {
         allow read: if request.auth != null && request.auth.uid in membros();
         allow create: if request.auth != null && request.auth.uid in membros()
+          && !('migradoPara' in get(/databases/$(database)/documents/conexoes/$(cid)).data)
           && request.resource.data.criadoPor == request.auth.uid
           && request.resource.data.pagou in membros()
           && request.resource.data.valor is number && request.resource.data.valor > 0
@@ -113,7 +121,7 @@ service cloud.firestore {
       // Criar: sozinho, ou a partir de uma conexão 1:1 (grupo de 2 com as duas pessoas da conexão).
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'pix', 'criadoPor', 'criadoEm', 'origem', 'tipo'])
-        && (!('tipo' in request.resource.data) || (request.resource.data.tipo == '1:1' && request.resource.data.membros.size() == 1))
+        && (!('tipo' in request.resource.data) || (request.resource.data.tipo == '1:1' && request.resource.data.membros.size() <= 2))
         && request.resource.data.criadoPor == request.auth.uid
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
         && request.resource.data.membros[0] == request.auth.uid
@@ -152,10 +160,14 @@ service cloud.firestore {
         }
         allow read: if request.auth != null && request.auth.uid in membrosG();
         allow create: if request.auth != null && request.auth.uid in membrosG() && gastoValido();
+        // Qualquer membro edita (D1); quem criou não muda.
         allow update: if request.auth != null && request.auth.uid in membrosG()
-          && resource.data.criadoPor == request.auth.uid && gastoValido();
-        allow delete: if request.auth != null && request.auth.uid in membrosG()
-          && (resource.data.criadoPor == request.auth.uid || membrosG().size() == 1);
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.valor is number && request.resource.data.valor > 0
+          && request.resource.data.pagadores is map && request.resource.data.partes is map
+          && membrosG().hasAll(request.resource.data.pagadores.keys())
+          && membrosG().hasAll(request.resource.data.partes.keys());
+        allow delete: if request.auth != null && request.auth.uid in membrosG();
       }
 
       match /acertos/{aid} {

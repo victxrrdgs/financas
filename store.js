@@ -1,7 +1,7 @@
 // Camada de dados: Firebase (Auth + Firestore) quando configurado,
 // ou modo local (localStorage) para testes (firebase-config.js vazio ou ?local na URL).
 import { firebaseConfig } from './firebase-config.js';
-import { comTempo } from './rede.js?v=5.22.1';
+import { comTempo } from './rede.js?v=5.23';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights', 'ofItens', 'ofContas'];
@@ -96,6 +96,17 @@ function criarDivisaoLocal(novoId) {
     async definirItem(cid, id, dados) { const d = ler(); (d.itens[cid] ||= {})[id] = dados; gravar(d); },
     async atualizarItem(cid, id, mud) { const d = ler(); const it = d.itens[cid]?.[id]; if (it) { Object.assign(it, mud); gravar(d); } },
     async removerItem(cid, id) { const d = ler(); if (d.itens[cid]) delete d.itens[cid][id]; gravar(d); },
+    async lerDivisao(cid) { const d = ler(); return { itens: lista(d.itens[cid]), acertos: lista(d.acertos[cid]) }; },
+    // D1: conexão antiga → 1:1 de grupo (id fixo); false se o grupo já existe (a outra pessoa migrou antes).
+    async migrarConexao(c, gid, grupo, gastos, acertos) {
+      const d = ler();
+      if (d.grupos[gid]) return false;
+      d.grupos[gid] = grupo;
+      gastos.forEach(([id, g]) => { (d.gastos[gid] ||= {})[id] = g; });
+      acertos.forEach(([id, a]) => { (d.gacertos[gid] ||= {})[id] = a; });
+      if (d.conexoes[c.id]) d.conexoes[c.id].migradoPara = gid;
+      gravar(d); return true;
+    },
     async acertar(cid, acerto) {
       const d = ler(); const id = novoId();
       (d.acertos[cid] ||= {})[id] = acerto;
@@ -283,6 +294,27 @@ async function criarStoreFirebase() {
     async definirItem(cid, id, dados) { fs.setDoc(fs.doc(db, 'conexoes', cid, 'itens', id), dados); },
     async atualizarItem(cid, id, mud) { fs.updateDoc(fs.doc(db, 'conexoes', cid, 'itens', id), mud); },
     async removerItem(cid, id) { fs.deleteDoc(fs.doc(db, 'conexoes', cid, 'itens', id)); },
+    async lerDivisao(cid) {
+      const [i, a] = await Promise.all(['itens', 'acertos'].map((sub) => fs.getDocs(fs.collection(db, 'conexoes', cid, sub))));
+      return { itens: mapear(i), acertos: mapear(a) };
+    },
+    // D1: conexão antiga → 1:1 de grupo (id fixo). Cria o grupo, grava gastos e acertos em lotes e marca a conexão.
+    // false se o grupo já existe (a outra pessoa migrou antes).
+    async migrarConexao(c, gid, grupo, gastos, acertos) {
+      const r = fs.doc(db, 'grupos', gid);
+      let existe = false;
+      try { existe = (await fs.getDoc(r)).exists(); } catch (e) { existe = false; } // sem permissão = ainda não existe
+      if (existe) return false;
+      await fs.setDoc(r, grupo);
+      const ops = [...gastos.map(([id, g]) => [fs.doc(db, 'grupos', gid, 'gastos', id), g]), ...acertos.map(([id, a]) => [fs.doc(db, 'grupos', gid, 'acertos', id), a])];
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = fs.writeBatch(db);
+        ops.slice(i, i + 400).forEach(([ref, v]) => b.set(ref, v));
+        await b.commit();
+      }
+      await fs.updateDoc(fs.doc(db, 'conexoes', c.id), { migradoPara: gid });
+      return true;
+    },
     async acertar(cid, acerto) {
       const b = fs.writeBatch(db);
       const r = fs.doc(fs.collection(db, 'conexoes', cid, 'acertos'));

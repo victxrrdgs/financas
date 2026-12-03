@@ -87,3 +87,35 @@ test('grupos: visão geral soma a mesma pessoa em vários grupos', () => {
   casa.acertos = [{ de: 'eu', para: 'bia', valor: 20 }];
   assert.deepEqual(G.visaoGeral([casa], 'eu').pessoas.map((p) => p.uid), ['ana']);
 });
+
+test('grupos: conexão antiga vira 1:1 de grupo com o mesmo saldo', () => {
+  const itens = [
+    { id: 'i1', descricao: 'Mercado', valor: 100, parte: 50, pagou: 'eu', categoria: 'Alimentação', data: '2026-11-02', criadoPor: 'eu', lancado: true, origem: { col: 'compras', id: 'c1' }, pago: true },
+    { id: 'i2', descricao: 'Pizza', valor: 80, parte: 40, pagou: 'rafa', categoria: 'Restaurantes', data: '2026-11-20', criadoPor: 'rafa', pago: false },
+    { id: 'i3', descricao: 'Presente', valor: 60, parte: 60, pagou: 'rafa', data: '2026-11-25', criadoPor: 'rafa', pago: false },
+  ];
+  const acertos = [{ id: 'a1', de: 'rafa', para: 'eu', valor: 50, data: '2026-11-10' }, { id: 'a0', de: 'eu', para: 'rafa', valor: 0 }];
+  const m = G.migrarConexao(itens, acertos, 'eu', 'rafa', Date.UTC(2026, 11, 3));
+  assert.equal(m.gastos.length, 3);
+  const [id1, g1] = m.gastos[0];
+  assert.equal(id1, 'cx_i1');
+  assert.deepEqual(g1.partes, { rafa: 50, eu: 50 });
+  assert.equal(g1.lancadoPor, 'eu');
+  assert.deepEqual(g1.origem, { col: 'compras', id: 'c1' });
+  assert.equal(g1.catGrupo, 'Mercado');
+  assert.deepEqual(m.gastos[2][1].partes, { eu: 60 });           // "tudo é seu"
+  assert.equal(m.gastos[1][1].lancadoPor, undefined);
+  assert.equal(m.acertos.length, 1);                             // o de valor zero fica de fora; sem ajuste
+  // Saldo igual ao da conexão: eu devo 40 + 60 = 100.
+  const s = G.saldos(m.gastos.map(([, g]) => g), m.acertos.map(([, a]) => a), ['eu', 'rafa']);
+  assert.equal(s.eu, -100);
+});
+
+test('grupos: migração com item marcado sem acerto ganha ajuste', () => {
+  const itens = [{ id: 'i1', valor: 100, parte: 50, pagou: 'eu', pago: true }, { id: 'i2', valor: 30, parte: 15, pagou: 'rafa', pago: false }];
+  const m = G.migrarConexao(itens, [], 'eu', 'rafa', Date.UTC(2026, 11, 3));
+  const aj = m.acertos.find(([id]) => id === 'cx_ajuste')[1];
+  assert.deepEqual([aj.de, aj.para, aj.valor, aj.data], ['rafa', 'eu', 50, '2026-12-03']);
+  const s = G.saldos(m.gastos.map(([, g]) => g), m.acertos.map(([, a]) => a), ['eu', 'rafa']);
+  assert.equal(s.eu, -15);
+});

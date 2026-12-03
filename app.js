@@ -1,23 +1,23 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.22.1';
-import * as C from './calc.js?v=5.22.1';
-import * as P from './planos.js?v=5.22.1';
-import * as L from './lock.js?v=5.22.1';
-import { interpretar, marcar } from './parser.js?v=5.22.1';
-import { icone, vigiarEmojis } from './icons.js?v=5.22.1';
-import * as H from './hoje.js?v=5.22.1';
-import * as F from './folego.js?v=5.22.1';
-import * as V from './dividas.js?v=5.22.1';
-import * as U from './ui.js?v=5.22.1';
-import * as G from './grupos.js?v=5.22.1';
-import * as K from './caixa.js?v=5.22.1';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.22.1';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.22.1';
-import * as A from './ajuda.js?v=5.22.1';
-import * as CX from './caixinhas.js?v=5.22.1';
-import * as FE from './fechamento.js?v=5.22.1';
-import * as AS from './assinaturas.js?v=5.22.1';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.23';
+import * as C from './calc.js?v=5.23';
+import * as P from './planos.js?v=5.23';
+import * as L from './lock.js?v=5.23';
+import { interpretar, marcar } from './parser.js?v=5.23';
+import { icone, vigiarEmojis } from './icons.js?v=5.23';
+import * as H from './hoje.js?v=5.23';
+import * as F from './folego.js?v=5.23';
+import * as V from './dividas.js?v=5.23';
+import * as U from './ui.js?v=5.23';
+import * as G from './grupos.js?v=5.23';
+import * as K from './caixa.js?v=5.23';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.23';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.23';
+import * as A from './ajuda.js?v=5.23';
+import * as CX from './caixinhas.js?v=5.23';
+import * as FE from './fechamento.js?v=5.23';
+import * as AS from './assinaturas.js?v=5.23';
 
-const VERSAO = '5.22.1';
+const VERSAO = '5.23';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -313,6 +313,10 @@ function gastosDoDia(iso) {
     const v = C.minhaParteItem(x, usuario.uid);
     if (v > 0) l.push({ d: x.descricao, v, cat: x.categoria, o: `🤝 sua parte com ${nomeOutro()}` });
   });
+  grupos.forEach((g) => (grpDados[g.id]?.gastos || []).filter((s) => s.data === iso && s.lancadoPor !== usuario.uid).forEach((s) => {
+    const v = G.minhaParteRelatorio(s, usuario.uid);
+    if (v > 0) l.push({ d: s.descricao, v, cat: s.categoria, o: `🤝 sua parte · ${G.tituloGrupo(g, usuario.uid)}` });
+  }));
   return l.sort((a, b) => b.v - a.v);
 }
 
@@ -780,7 +784,7 @@ function itensPendentes(r, p, rc) {
     const saldo = C.saldoDivisao(divItens, usuario.uid);
     if (saldo) l.push({ cor: 'muted', t: saldo > 0 ? `${nomeOutro(cx)} te deve` : `Você deve a ${nomeOutro(cx)}`, s: 'Dividir contas', v: Math.abs(saldo), acao: 'data-a="ir-dividir"' });
   }
-  grupos.forEach((g) => { const m = grpInfo(g).meu; if (Math.abs(m) > 0.005) l.push({ cor: 'muted', t: g.nome, s: m > 0 ? 'Te devem no grupo' : 'Você deve no grupo', sCls: m < 0 ? 'neg' : '', v: Math.abs(m), acao: `data-a="ir-grupo" data-id="${g.id}"` }); });
+  grupos.forEach((g) => { const m = grpInfo(g).meu; const um = G.eh11(g); if (Math.abs(m) > 0.005) l.push({ cor: 'muted', t: G.tituloGrupo(g, usuario.uid), s: um ? (m > 0 ? 'Te deve' : 'Você deve') : m > 0 ? 'Te devem no grupo' : 'Você deve no grupo', sCls: m < 0 ? 'neg' : '', v: Math.abs(m), acao: `data-a="ir-grupo" data-id="${g.id}"` }); });
   return l;
 }
 
@@ -1932,7 +1936,7 @@ function formConta(c) {
     ${botoes(!novo)}
   </form>`);
   ligarSugestoes($('#f'));
-  ligarDivisao($('#f'), () => ({ nome: nomeOutro(), euDevo: false }));
+  ligarDividir($('#f'), novo ? null : c);
   $('#f').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target);
@@ -2026,7 +2030,7 @@ function formCompra(cp, cardId) {
   };
   form.addEventListener('input', prev); prev();
   ligarSugestoes(form);
-  ligarDivisao(form, () => ({ nome: nomeOutro(), euDevo: false }));
+  ligarDividir(form, novo ? null : cp);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = new FormData(form);
@@ -2399,7 +2403,7 @@ function telaConta() {
   </div></div>
 
   <div class="sec"><div class="sec-h"><h3>Pessoas</h3></div><div class="list g">
-    ${linhaConta('ir-dividir', '🤝', '#2dd4bf', 'Dividir contas', seta(conexao() ? esc(nomeOutro()) + (novosDiv(Number(localStorage.getItem(vistoKey(conexao().id))) || 0).length ? ' · <span class="tag amber">novo</span>' : '') : 'Convidar'))}
+    ${linhaConta('ir-dividir', '🤝', '#2dd4bf', 'Dividir contas', seta(conexao() ? esc(nomeOutro()) + (novosDiv(Number(localStorage.getItem(vistoKey(conexao().id))) || 0).length ? ' · <span class="tag amber">novo</span>' : '') : grupos.length ? plural(grupos.length, 'divisão', 'divisões') : 'Convidar'))}
   </div></div>
 
   <div class="sec"><div class="sec-h"><h3>Módulos</h3></div><div class="list g">
@@ -2666,7 +2670,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.22.1');
+    const X = await import('./planilha.js?v=5.23');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3496,7 +3500,8 @@ let pararDiv = null;
 let divVistoAntes = 0;
 let divVoltar = 'conta';
 const meuNome = () => (prefs().apelido || (usuario.displayName || '').split(' ')[0] || 'Alguém').slice(0, 40);
-const conexao = () => conexoes[0] || null;
+// Conexão migrada para um 1:1 de grupo (D1) sai de cena: o histórico segue no grupo.
+const conexao = () => conexoes.find((c) => !c.migradoPara) || null;
 const conexaoAtiva = () => { const c = conexao(); return c && c.membros.length === 2 ? c : null; };
 const outroDe = (c) => c.membros.find((x) => x !== usuario.uid) || c.saiu;
 const nomeOutro = (c = conexao()) => (c && c.nomes && c.nomes[outroDe(c)]) || 'a outra pessoa';
@@ -3514,9 +3519,36 @@ function ouvirConexoes() {
       const pend = conviteSalvo();
       if (c && pend && pend.cod === c.id) { localStorage.removeItem('fin-convite'); toast(`🤝 ${nomeOutro(c)} aceitou o convite`); }
     }
-    atualizarDivGastos(); agendarRender();
+    atualizarDivGastos(); agendarRender(); migrarConexoes(); religarLancamentos();
   });
   return () => { parar(); if (pararDiv) pararDiv(); pararDiv = null; divCid = null; conexoes = []; divItens = []; divAcertos = []; atualizarDivGastos(); };
+}
+
+// D1: a conexão antiga (com as duas pessoas) vira um 1:1 de grupo uma vez só, com id fixo cx{conexão}.
+// Itens viram gastos e acertos viram acertos (G.migrarConexao, com o mesmo saldo); a conexão fica marcada com migradoPara.
+let migrando = false;
+async function migrarConexoes() {
+  const c = conexoes.find((x) => !x.migradoPara && x.membros.length === 2);
+  if (!c || migrando || !usuario) return;
+  migrando = true;
+  try {
+    const eu = usuario.uid; const outro = outroDe(c);
+    const { itens, acertos } = await store.lerDivisao(c.id);
+    const m = G.migrarConexao(itens, acertos, eu, outro);
+    const grupo = { nome: (c.nomes && c.nomes[outro]) || 'Pessoa', membros: [eu, outro], nomes: { ...(c.nomes || {}) }, pix: {}, criadoPor: eu, criadoEm: Date.now(), origem: c.id, tipo: '1:1' };
+    const feito = await store.migrarConexao(c, `cx${c.id}`, grupo, m.gastos, m.acertos);
+    if (feito) toast(`🤝 A divisão com ${nomeOutro(c)} foi atualizada: agora tem Pix, categorias e resumo`);
+  } catch (e) { console.warn('migrar conexão', e); }
+  migrando = false;
+}
+
+// Lançamentos ligados a um item da conexão migrada passam a apontar para o gasto do grupo (cada pessoa religa os seus).
+function religarLancamentos() {
+  const mig = Object.fromEntries(conexoes.filter((c) => c.migradoPara).map((c) => [c.id, c.migradoPara]));
+  if (!Object.keys(mig).length || !srv.contas || !srv.compras) return;
+  for (const col of ['contas', 'compras']) {
+    D[col].filter((x) => x.divItem && mig[x.divCid]).forEach((x) => store.atualizar(col, x.id, { divGid: mig[x.divCid], divGasto: `cx_${x.divItem}`, divItem: null, divCid: null }));
+  }
 }
 
 // A minha parte dos itens que não são um lançamento meu entra nos gastos dos relatórios (ver C.minhaFracao).
@@ -3526,13 +3558,15 @@ function atualizarDivGastos() {
     .map((x) => ({ data: x.data, valor: C.minhaParteItem(x, eu), categoria: x.categoria || 'Outros' }))
     .filter((x) => x.valor > 0);
   // Grupos: a minha parte de cada gasto entra nos relatórios (com data de acerto, o que devo já é conta a pagar).
-  Object.values(grpDados).forEach((x) => x.gastos.forEach((g) => { const v = G.minhaParteRelatorio(g, eu); if (v > 0) D.divGastos.push({ data: g.data, valor: v, categoria: g.categoria || 'Outros' }); }));
+  // O gasto que espelha um lançamento meu (lancadoPor) já conta pelo próprio lançamento (C.minhaFracao).
+  Object.values(grpDados).forEach((x) => x.gastos.forEach((g) => { if (g.lancadoPor === eu) return; const v = G.minhaParteRelatorio(g, eu); if (v > 0) D.divGastos.push({ data: g.data, valor: v, categoria: g.categoria || 'Outros' }); }));
 }
 
 // Gasto dividido com data de acerto (v5.6): o que muda de mão vira conta a pagar (eu devo) ou entrada (me devem)
 // no dia do acerto, com id fixo ac_{grupo}_{gasto} (G.lancamentosAcerto). Editar ou excluir o gasto atualiza ou apaga;
 // acerto registrado (Pix ou "Já paguei") marca a conta como paga. "Paguei" feito à mão na conta não é desfeito.
 function sincronizarAcertos() {
+  religarLancamentos();
   if (apagando || !usuario || !srv.contas || !srv.entradas) return;
   const eu = usuario.uid;
   for (const [gid, x] of Object.entries(grpDados)) {
@@ -3818,36 +3852,83 @@ function sairDivisao() {
   });
 }
 
-// Bloco "Dividir com Fulana" nos formulários de conta e compra (quem pagou é sempre você).
-const itemLigado = (x) => { const c = conexaoAtiva(); return x && x.divItem && c && x.divCid === c.id ? divItens.find((i) => i.id === x.divItem) || null : null; };
+// Bloco "Dividir" nos formulários de conta e compra (D1): quem pagou é sempre você; escolhe a pessoa (1:1) ou o grupo
+// e quem participa. O lançamento ganha divGid/divGasto e parteOutro (o que não é seu); o grupo ganha um gasto
+// com origem e lancadoPor, que nos relatórios conta só pelo lançamento.
+const alvosDividir = () => grupos.filter((g) => g.membros.length >= 2);
+const gastoLigado = (x) => (x && x.divGid ? (grpDados[x.divGid]?.gastos || []).find((s) => s.id === x.divGasto) || null : null);
+const nomeAlvo = (g) => G.tituloGrupo(g, usuario.uid);
 function blocoDividir(x) {
-  const c = conexaoAtiva(); if (!c) return '';
-  const it = itemLigado(x); const nome = esc(nomeOutro(c));
-  if (it && it.pago) return `<div class="aviso">🤝 Dividido com ${nome} (parte de ${nome}: ${fmt(it.parte)}). Já foi acertado, então a divisão não muda mais.</div>`;
-  return `<label class="chk-l"><input type="checkbox" name="dividir" ${it ? 'checked' : ''}> 🤝 Dividir com ${nome}</label>
-    <div data-div-campos>${camposDivisao(it ? it.divisao : 'metade', it ? it.parte : null)}</div>`;
+  const alvos = alvosDividir(); if (!alvos.length) return '';
+  const gl = gastoLigado(x);
+  const sel = gl ? x.divGid : (alvos.find((g) => g.id === (x && x.divGid)) || alvos[0]).id;
+  return `<label class="chk-l"><input type="checkbox" name="dividir" ${gl ? 'checked' : ''}> 🤝 Dividir</label>
+    <div data-div-campos>
+      ${alvos.length > 1 ? `<label>Com</label><select name="divGid">${alvos.map((g) => `<option value="${g.id}" ${g.id === sel ? 'selected' : ''}>${esc(nomeAlvo(g))}${G.eh11(g) ? '' : ` (grupo, ${g.membros.length})`}</option>`).join('')}</select>` : `<input type="hidden" name="divGid" value="${sel}">`}
+      <label>Como</label><div class="chips" id="d-modo">${[['igual', 'Igual'], ['valor', 'Valores']].map(([k, t]) => `<button type="button" class="chip" data-dmodo="${k}" aria-pressed="${(gl ? gl.modo === 'valor' ? 'valor' : 'igual' : 'igual') === k}">${t}</button>`).join('')}</div>
+      <div class="grp-parts" id="d-parts"></div>
+      <div class="aviso" id="d-prev"></div>
+    </div>`;
 }
+// Lista de quem participa (do 1:1 ou do grupo escolhido); refaz quando troca o "Com".
+function ligarDividir(form, x) {
+  if (!form.querySelector('[name=dividir]')) return;
+  const eu = usuario.uid; const gl = gastoLigado(x);
+  let modo = gl && gl.modo === 'valor' ? 'valor' : 'igual';
+  let gidAtual = null;
+  const montar = () => {
+    const g = grupo(form.querySelector('[name=divGid]').value); if (!g) return;
+    gidAtual = g.id;
+    const doGasto = gl && x.divGid === g.id;
+    $('#d-parts').innerHTML = g.membros.map((u) => `<label class="grp-linha"><input type="checkbox" data-dpart="${u}" ${!doGasto || (gl.partes || {})[u] !== undefined ? 'checked' : ''}><span>${esc(nomeEm(g, u))}</span><input data-dpeso="${u}" inputmode="decimal" placeholder="0,00" value="${doGasto && gl.modo === 'valor' && gl.partes[u] ? String(gl.partes[u]).replace('.', ',') : ''}"></label>`).join('');
+  };
+  const at = () => {
+    const chk = form.querySelector('[name=dividir]');
+    form.querySelector('[data-div-campos]').style.display = chk.checked ? '' : 'none';
+    if (form.querySelector('[name=divGid]').value !== gidAtual) montar();
+    $$('#d-modo [data-dmodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.dmodo === modo)));
+    $$('#d-parts [data-dpeso]').forEach((i) => { i.hidden = modo !== 'valor'; });
+    const valor = C.parseValor(new FormData(form).get('valor')) || 0;
+    const d = lerPartes(form, valor, modo);
+    const g = grupo(gidAtual);
+    $('#d-prev').innerHTML = !(valor > 0) ? 'Informe o valor para ver a divisão.'
+      : !d.partes ? `<span class="neg">${modo === 'valor' ? `Os valores precisam somar ${fmt(valor)}.` : 'Marque quem divide.'}</span>`
+      : Object.entries(d.partes).filter(([u]) => u !== eu).map(([u, v]) => `${esc(nomeEm(g, u))} fica devendo <b>${fmt(v)}</b>`).join(' · ') + (d.partes[eu] ? ` · sua parte ${fmt(d.partes[eu])}` : ' · nada é seu');
+  };
+  $$('#d-modo [data-dmodo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.dmodo; at(); }));
+  form.addEventListener('input', at); form.addEventListener('change', at); at();
+  form._dmodo = () => modo;
+}
+function lerPartes(form, valor, modo) {
+  const part = $$('#d-parts [data-dpart]').filter((c) => c.checked).map((c) => c.dataset.dpart);
+  const pesos = Object.fromEntries($$('#d-parts [data-dpeso]').map((i) => [i.dataset.dpeso, C.parseValor(i.value) || 0]));
+  return { part, pesos: modo === 'valor' ? Object.fromEntries(part.map((u) => [u, pesos[u] || 0])) : {}, partes: valor > 0 ? G.calcularPartes(valor, modo, part, pesos) : null };
+}
+// null = não divide; false = divisão com erro (o formulário não salva).
 function lerDividir(f, valor) {
-  if (!conexaoAtiva() || f.get('dividir') !== 'on') return null;
-  return lerDivisao(f, valor) || false;
+  const form = $('#f');
+  if (!form || f.get('dividir') !== 'on') return null;
+  const modo = form._dmodo ? form._dmodo() : 'igual';
+  const d = lerPartes(form, valor, modo);
+  if (!d.partes) { toast(modo === 'valor' ? 'Os valores da divisão precisam somar o total' : 'Marque quem divide'); return false; }
+  if (!Object.keys(d.partes).some((u) => u !== usuario.uid)) { toast('Marque mais alguém na divisão'); return false; }
+  return { gid: f.get('divGid'), modo, pesos: d.pesos, partes: d.partes };
 }
-// Grava (ou desfaz) o item compartilhado de um lançamento e devolve os campos que vão no lançamento.
+// Grava (ou desfaz) o gasto no grupo e devolve os campos que vão no lançamento.
 function camposDividir(col, id, dados, antigo, div) {
-  const c = conexaoAtiva();
-  const ligado = itemLigado(antigo);
-  if (ligado && ligado.pago) return {};
-  if (!div) {
-    if (ligado) store.removerItem(c.id, ligado.id);
-    return ligado || (antigo && antigo.divItem && c && antigo.divCid === c.id) ? { parteOutro: null, divItem: null, divCid: null } : {};
-  }
-  const itemId = ligado ? ligado.id : store.novoId();
-  store.definirItem(c.id, itemId, {
-    descricao: dados.descricao, valor: dados.valor, data: dados.data, categoria: dados.categoria || 'Outros', pagou: usuario.uid, ...div,
-    criadoPor: usuario.uid, criadoEm: ligado ? ligado.criadoEm : Date.now(), pago: false, pagoEm: null, lancado: true, origem: { col, id },
+  const eu = usuario.uid;
+  const ant = gastoLigado(antigo);
+  if (ant && (!div || div.gid !== antigo.divGid)) store.removerGasto(antigo.divGid, ant.id);
+  if (!div) return antigo && antigo.divGid ? { parteOutro: null, divGid: null, divGasto: null } : {};
+  const gastoId = ant && div.gid === antigo.divGid ? ant.id : store.novoId();
+  store.definirGasto(div.gid, gastoId, {
+    descricao: dados.descricao, valor: dados.valor, data: dados.data, categoria: dados.categoria || 'Outros', catGrupo: G.catDePessoal(dados.categoria),
+    pagadores: { [eu]: dados.valor }, partes: div.partes, modo: div.modo, pesos: div.pesos,
+    criadoPor: ant ? ant.criadoPor : eu, criadoEm: ant ? ant.criadoEm : Date.now(), origem: { col, id }, lancadoPor: eu,
   });
-  return { parteOutro: div.parte, divItem: itemId, divCid: c.id };
+  return { parteOutro: C.r2(dados.valor - (div.partes[eu] || 0)), divGid: div.gid, divGasto: gastoId, divItem: null, divCid: null };
 }
-function desfazerDivisao(x) { const it = itemLigado(x); if (it && !it.pago) store.removerItem(conexaoAtiva().id, it.id); }
+function desfazerDivisao(x) { const s = gastoLigado(x); if (s) store.removerGasto(x.divGid, s.id); }
 
 function abrirAtalho() {
   const acao = new URLSearchParams(location.search).get('acao'); if (!acao) return;
@@ -4010,7 +4091,7 @@ function telaGrupo() {
     const quem = Object.keys(s.pagadores || {}).map((u) => nomeEm(g, u)).join(' e ');
     const minha = (s.partes || {})[eu];
     const cg = G.CATS_GRUPO[G.catGrupo(s)];
-    return `<div class="row" ${s.criadoPor === eu ? `data-a="grp-gasto" data-id="${s.id}" style="cursor:pointer"` : ''}><div class="ic" style="--c:${cg.c}">${icone(cg.e)}</div>
+    return `<div class="row" data-a="grp-gasto" data-id="${s.id}" style="cursor:pointer"><div class="ic" style="--c:${cg.c}">${icone(cg.e)}</div>
       <div class="info"><div class="t">${esc(s.descricao)}</div><div class="m">${C.dataBR(s.data)} · ${esc(quem)} pagou ${fmt(s.valor)}${s.acertoEm && s.acertoEm !== s.data ? ` · acerto ${C.dataBR(s.acertoEm)}` : ''} · ${s.modo === 'igual' ? `${plural(Object.keys(s.partes || {}).length, 'pessoa', 'pessoas')}` : { valor: 'por valor', pct: 'por %', cotas: 'por cotas' }[s.modo] || ''}</div></div>
       <div class="v">${minha ? fmt(minha) : '—'}</div></div>`;
   };
@@ -4033,7 +4114,7 @@ function telaGrupo() {
     ${gastos.length ? U.chips([['gastos', 'Gastos'], ['resumo', 'Resumo']], grpAba, 'grp-aba', 'Ver gastos ou resumo') : ''}
     ${!gastos.length ? '<p class="vazio-txt">Nenhum gasto ainda. Toque em Gasto para lançar o primeiro.</p>'
       : grpAba === 'resumo' ? resumoGrupoHTML(g, i.gastos) : `<div class="list g">${gastos.slice(0, 40).map(lin).join('')}</div>`}</div>
-  ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
+  ${acertos.length ? `<div class="sec"><div class="sec-h"><h3>Acertos</h3></div><div class="list g">${acertos.slice(0, 20).map((a) => `<div class="row"><div class="info"><div class="t">${esc(nomeEm(g, a.de))} pagou ${esc(nomeEm(g, a.para))}</div><div class="m">${C.dataBR(a.data)}${a.pix ? ' · Pix' : ''}${a.ajuste ? ' · ajuste da atualização' : ''}</div></div><div class="v">${fmt(a.valor)}</div>${a.criadoPor === eu ? `<button class="pg" data-a="grp-desacertar" data-id="${a.id}" aria-label="Desfazer acerto">×</button>` : ''}</div>`).join('')}</div></div>` : ''}
   <div class="sec"><div class="sec-h"><h3>Ajustes</h3></div><div class="list g">
     ${linhaConta('grp-pixmeu', '🔑', '#a1a1aa', 'Minha chave Pix', `<span class="val-d">${g.pix && g.pix[eu] ? esc(g.pix[eu]) : 'cadastrar'}</span>`)}
     ${um && g.membros.length >= 2 ? '' : linhaConta('grp-renomear', '✏️', '#a1a1aa', um ? 'Nome da pessoa' : 'Nome do grupo', `<span class="val-d">${esc(g.nome)}</span>`)}
@@ -4041,6 +4122,26 @@ function telaGrupo() {
     ${modoLocal ? linhaConta('grp-sim', '🧪', '#a1a1aa', um ? 'Simular: Ana entrou' : 'Simular: Ana e Bia entraram') : ''}
     ${linhaConta('grp-sair', '🚪', '#fb7185', g.membros.length > 1 ? (um ? 'Sair desta divisão' : 'Sair do grupo') : (um ? 'Apagar esta divisão' : 'Apagar o grupo'), '', 'perigo')}
   </div></div>`;
+}
+
+// Tocar num gasto (D1): o que espelha um lançamento meu abre o lançamento; o lançado por outra pessoa no app dela
+// só mostra (ela edita pela conta ou compra dela); o resto qualquer membro edita.
+function abrirGasto(id) {
+  if (!id) { formGasto(null); return; }
+  const g = grupo(); const s = (grpDados[grpAtual]?.gastos || []).find((x) => x.id === id); if (!g || !s) return;
+  const eu = usuario.uid;
+  if (s.lancadoPor === eu && s.origem) {
+    const l = (D[s.origem.col] || []).find((y) => y.id === s.origem.id && !y.excluida);
+    if (l) { (s.origem.col === 'compras' ? formCompra : formConta)(l); return; }
+  }
+  if (s.lancadoPor && s.lancadoPor !== eu && s.origem) {
+    const quem = Object.keys(s.pagadores || {}).map((u) => nomeEm(g, u)).join(' e ');
+    abrirModal(s.descricao, `<div class="aviso" style="margin-top:4px">${C.dataBR(s.data)} · ${esc(G.catGrupo(s))}<br>Total <b>${fmt(s.valor)}</b>, pago por <b>${esc(quem)}</b><br>
+      ${Object.entries(s.partes || {}).map(([u, v]) => `${esc(nomeEm(g, u))}: <b>${fmt(v)}</b>`).join(' · ')}<br>
+      Veio de um lançamento de ${esc(nomeEm(g, s.lancadoPor))}: só essa pessoa muda, pela conta ou compra dela.</div>`);
+    return;
+  }
+  formGasto(s);
 }
 
 // Gasto do grupo: quem pagou (uma ou várias pessoas), entre quem divide e como (igual, valor, % ou cotas).
@@ -4115,7 +4216,8 @@ function formGasto(x) {
     store.definirGasto(g.id, x.id || store.novoId(), {
       descricao: f.get('descricao').trim(), valor: l.valor, data: f.get('data'), acertoEm: f.get('acertoEm') || f.get('data'), catGrupo: catSel, categoria: G.catPessoal(catSel),
       pagadores: l.pagadores, partes: l.partes, modo, pesos: modo === 'igual' ? {} : Object.fromEntries(Object.entries(l.pesos).filter(([u]) => l.part.includes(u))),
-      criadoPor: eu, criadoEm: x.criadoEm || Date.now(),
+      criadoPor: x.criadoPor || eu, criadoEm: x.criadoEm || Date.now(), ...(novo ? {} : { editadoPor: eu }),
+      ...(x.autor ? { autor: x.autor } : {}), ...(x.migrado ? { migrado: true } : {}),
     });
     fecharModal(); toast(novo ? 'Gasto lançado no grupo' : 'Gasto atualizado');
   });
@@ -4292,7 +4394,7 @@ const ACOES = {
     try { grpAtual = await store.criarGrupo(`Eu e ${nomeOutro(c)}`.slice(0, 40), meuNome(), c); trocarTela('grupo'); } catch (e) { toast('Não deu para criar: ' + (e.code || e.message || e)); }
   },
   'grp-codigo': () => codigoQualquer(),
-  'grp-gasto': (id) => formGasto(id ? (grpDados[grpAtual]?.gastos || []).find((x) => x.id === id) : null),
+  'grp-gasto': (id) => abrirGasto(id),
   'grp-simples': (id) => { grpSimples = id === '1'; render(); },
   'grp-pix': (k) => { const t = grpInfo(grupo()).transf[Number(k)]; if (t) pagarPix(t); },
   'grp-cobrar': (k) => {
@@ -4430,7 +4532,8 @@ const ACOES = {
   'ir-dividir': () => {
     if (tela !== 'dividir') divVoltar = tela === 'mais' ? 'mais' : tela;
     const c = conexao();
-    divVistoAntes = c ? Number(localStorage.getItem(vistoKey(c.id))) || 0 : 0;
+    if (!c) { trocarTela('grupos'); return; } // sem conexão antiga, tudo fica em Dividir contas (1:1 e grupos)
+    divVistoAntes = Number(localStorage.getItem(vistoKey(c.id))) || 0;
     trocarTela('dividir');
   },
   'div-convidar': () => gerarConvite(),
