@@ -1,23 +1,24 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.28';
-import * as C from './calc.js?v=5.28';
-import * as P from './planos.js?v=5.28';
-import * as L from './lock.js?v=5.28';
-import { interpretar, marcar } from './parser.js?v=5.28';
-import { icone, vigiarEmojis } from './icons.js?v=5.28';
-import * as H from './hoje.js?v=5.28';
-import * as F from './folego.js?v=5.28';
-import * as V from './dividas.js?v=5.28';
-import * as U from './ui.js?v=5.28';
-import * as G from './grupos.js?v=5.28';
-import * as K from './caixa.js?v=5.28';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.28';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.28';
-import * as A from './ajuda.js?v=5.28';
-import * as CX from './caixinhas.js?v=5.28';
-import * as FE from './fechamento.js?v=5.28';
-import * as AS from './assinaturas.js?v=5.28';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.29';
+import * as C from './calc.js?v=5.29';
+import * as P from './planos.js?v=5.29';
+import * as L from './lock.js?v=5.29';
+import { interpretar, marcar } from './parser.js?v=5.29';
+import { icone, vigiarEmojis } from './icons.js?v=5.29';
+import * as H from './hoje.js?v=5.29';
+import * as F from './folego.js?v=5.29';
+import * as V from './dividas.js?v=5.29';
+import * as U from './ui.js?v=5.29';
+import * as G from './grupos.js?v=5.29';
+import * as K from './caixa.js?v=5.29';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.29';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.29';
+import * as A from './ajuda.js?v=5.29';
+import * as CX from './caixinhas.js?v=5.29';
+import * as FE from './fechamento.js?v=5.29';
+import * as AS from './assinaturas.js?v=5.29';
+import * as VT from './voltar.js?v=5.29';
 
-const VERSAO = '5.28';
+const VERSAO = '5.29';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -131,7 +132,7 @@ async function iniciar() {
   ligarErrosCampo();
   A.ligar();
   atualizarOlho();
-  await store.init((u) => { usuario = u; u ? mostrarApp() : mostrarLogin(); });
+  await store.init((u) => { usuario = u; u ? (mostrarApp(), armarVoltar()) : mostrarLogin(); });
   store.assinarStatus((s) => { syncStatus = s; mostrarSync(); });
   vigiarGravacoes();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -265,10 +266,37 @@ function seloMovimentos() {
 }
 
 function trocarTela(t) {
+  pilhaTelas = VT.empilhar(pilhaTelas, { tela, grpAtual, divAba }, t);
   tela = t;
   entrar = true;
   render();
   window.scrollTo({ top: 0 });
+}
+
+// Voltar do Android (botão ou gesto) dentro do app: uma entrada "guarda" no histórico segura a saída.
+let pilhaTelas = [];
+let sairArmado = false;
+function armarVoltar() {
+  sairArmado = false;
+  if (history.state?.moss !== 'guarda') history.pushState({ moss: 'guarda' }, '');
+}
+function aoVoltar() {
+  if (!usuario || !$('#lock').classList.contains('hidden')) { armarVoltar(); return; }
+  const acao = VT.acaoVoltar({ ajuda: !!$('#ajuda:not(.hidden)'), modal: !$('#modal').classList.contains('hidden'), tela, pilha: pilhaTelas });
+  if (acao === 'sair') {
+    // Na Hoje: o próximo voltar fecha o app (a guarda não volta).
+    if (!sairArmado) { sairArmado = true; toast('Volte de novo para sair'); }
+    return;
+  }
+  if (acao === 'ajuda') A.fechar();
+  else if (acao === 'modal') fecharModal();
+  else {
+    const ant = pilhaTelas.pop() || { tela: 'inicio' };
+    if (ant.grpAtual !== undefined) grpAtual = ant.grpAtual;
+    if (ant.divAba !== undefined) divAba = ant.divAba;
+    tela = ant.tela; entrar = true; render(); window.scrollTo({ top: 0 });
+  }
+  armarVoltar();
 }
 
 // Número herói: odômetro (cada dígito rola até o valor). A chave junta tela e posição para rolar do valor anterior.
@@ -496,7 +524,7 @@ function boasVindasHTML() {
   </section>`;
 }
 function comecarBV() {
-  bvSessao = false; entrar = true; tela = 'inicio'; render();
+  bvSessao = false; entrar = true; tela = 'inicio'; pilhaTelas = []; render();
   const pp = $('.pp');
   if (pp) { pp.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('.pp-prox')?.focus({ preventScroll: true }), 400); }
 }
@@ -2682,7 +2710,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.28');
+    const X = await import('./planilha.js?v=5.29');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -5033,6 +5061,9 @@ function ligarEventos() {
   // Voltar pelo histórico (bfcache) também pede a trava.
   window.addEventListener('pageshow', (e) => { if (e.persisted && L.config() && usuario) travar(); });
 
+  window.addEventListener('popstate', aoVoltar);
+  // Qualquer toque rearma a guarda (depois de "Volte de novo para sair" ou de um replaceState dos links).
+  document.addEventListener('click', () => { if (usuario) armarVoltar(); }, true);
   $('#modal-fechar').addEventListener('click', fecharModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') fecharModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });

@@ -1,7 +1,7 @@
 // Turnstile (CAPTCHA grátis do Cloudflare) nos convites e no link público (?ver=).
 // A chave do site vem do Worker (GET /config, variável TURNSTILE_SITE) e a resposta é conferida lá
 // (POST /turnstile, secret TURNSTILE_SECRET). Sem chave configurada, não pede nada.
-import { buscar, carregarScript } from './rede.js?v=5.28';
+import { buscar, carregarScript } from './rede.js?v=5.29';
 
 export const PORTEIRO = 'https://ponte-bot.victxrrdgs.workers.dev';
 const API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
