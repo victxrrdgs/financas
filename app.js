@@ -1,24 +1,24 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.31.0';
-import * as C from './calc.js?v=5.31.0';
-import * as P from './planos.js?v=5.31.0';
-import * as L from './lock.js?v=5.31.0';
-import { interpretar, marcar } from './parser.js?v=5.31.0';
-import { icone, vigiarEmojis } from './icons.js?v=5.31.0';
-import * as H from './hoje.js?v=5.31.0';
-import * as F from './folego.js?v=5.31.0';
-import * as V from './dividas.js?v=5.31.0';
-import * as U from './ui.js?v=5.31.0';
-import * as G from './grupos.js?v=5.31.0';
-import * as K from './caixa.js?v=5.31.0';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.31.0';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.31.0';
-import * as A from './ajuda.js?v=5.31.0';
-import * as CX from './caixinhas.js?v=5.31.0';
-import * as FE from './fechamento.js?v=5.31.0';
-import * as AS from './assinaturas.js?v=5.31.0';
-import * as VT from './voltar.js?v=5.31.0';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.31.1';
+import * as C from './calc.js?v=5.31.1';
+import * as P from './planos.js?v=5.31.1';
+import * as L from './lock.js?v=5.31.1';
+import { interpretar, marcar } from './parser.js?v=5.31.1';
+import { icone, vigiarEmojis } from './icons.js?v=5.31.1';
+import * as H from './hoje.js?v=5.31.1';
+import * as F from './folego.js?v=5.31.1';
+import * as V from './dividas.js?v=5.31.1';
+import * as U from './ui.js?v=5.31.1';
+import * as G from './grupos.js?v=5.31.1';
+import * as K from './caixa.js?v=5.31.1';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.31.1';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.31.1';
+import * as A from './ajuda.js?v=5.31.1';
+import * as CX from './caixinhas.js?v=5.31.1';
+import * as FE from './fechamento.js?v=5.31.1';
+import * as AS from './assinaturas.js?v=5.31.1';
+import * as VT from './voltar.js?v=5.31.1';
 
-const VERSAO = '5.31.0';
+const VERSAO = '5.31.1';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1685,11 +1685,12 @@ function telaOF() {
     </section>`;
   }).join('');
   const ult = Math.max(0, ...D.ofItens.map((i) => Number(i.buscadoEm) || 0));
-  return `${subTopo('Perfil · Open Finance', 'conta')}
+  return `<div class="of-pagina">${subTopo('Perfil · Open Finance', 'conta')}
   <div class="pl-topo"><span class="cap">Meu Pluggy · última busca ${quando(ult)}</span><h1>Seus bancos</h1></div>
   <p class="vazio-txt">Uma vez por dia, de manhã, eu busco o que mudou nos bancos. Cada gasto novo de uma conta vinculada vai para a caixa de entrada para você confirmar. Só entra o que acontecer a partir do dia do vínculo. ${A.botao('openFinance')}</p>
-  <div class="grp-acoes"><button class="btn primary" data-a="of-buscar" ${ofBuscando ? 'disabled' : ''}>${ofBuscando ? 'Buscando…' : 'Buscar agora'}</button></div>
-  ${blocos || '<div class="vazio g"><span class="big">🏦</span>Nenhum banco ainda. Toque em Buscar agora para trazer as contas do Meu Pluggy.</div>'}`;
+  <div class="grp-acoes of-acoes"><button class="btn primary" data-a="of-buscar" ${ofBuscando ? 'disabled' : ''}>${ofBuscando ? 'Buscando…' : 'Buscar agora'}</button></div>
+  ${blocos || '<div class="vazio g"><span class="big">🏦</span>Nenhum banco ainda. Toque em Buscar agora para trazer as contas do Meu Pluggy.</div>'}
+  </div>`;
 }
 
 function ofVincular(sel) {
@@ -2734,7 +2735,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.31.0');
+    const X = await import('./planilha.js?v=5.31.1');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4409,7 +4410,7 @@ function formGasto(x) {
     <label>Observação <small>(opcional)</small></label><input name="obs" maxlength="140" autocomplete="off" placeholder="Ex.: mesa do aniversário, pago em dinheiro" value="${esc(x.obs || '')}">
     <label>Categoria</label>
     <div class="chips grp-catchips" id="g-cat">${Object.entries(G.CATS_GRUPO).map(([k, ci]) => `<button type="button" class="chip" data-cat="${esc(k)}" aria-pressed="${k === catSel}">${icone(ci.e)} ${esc(k)}</button>`).join('')}</div>
-    <div class="linha"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
+    <div class="linha linha-vencimentos"><div><label>Pago em ${A.botao('pagoAcerto')}</label><input name="data" type="date" required value="${x.data}"></div>
       <div><label id="g-ac-lbl">${G.nParcelas(x) > 1 ? 'Vencimento da 1ª parcela' : 'Acerto em'}</label><input name="acertoEm" type="date" required value="${x.acertoEm || x.data}"></div></div>
     <label>Parcelas</label><select name="parcelas">${Array.from({ length: 24 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === G.nParcelas(x) ? 'selected' : ''}>${n === 1 ? 'À vista (uma vez só)' : `${n}x`}</option>`).join('')}</select>
     <p class="vazio-txt grp-nota" id="g-acerto"></p>

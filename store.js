@@ -1,7 +1,7 @@
 // Camada de dados: Firebase (Auth + Firestore) quando configurado,
 // ou modo local (localStorage) para testes (firebase-config.js vazio ou ?local na URL).
 import { firebaseConfig } from './firebase-config.js';
-import { comTempo } from './rede.js?v=5.31.0';
+import { comTempo } from './rede.js?v=5.31.1';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const COLECOES = ['contas', 'entradas', 'recorrentes', 'carteiras', 'compras', 'faturas', 'transferencias', 'orcamentos', 'metas', 'config', 'comissoes', 'capturas', 'regras', 'insights', 'ofItens', 'ofContas'];

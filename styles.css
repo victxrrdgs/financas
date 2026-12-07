@@ -834,7 +834,7 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 .top { gap: 8px; padding: calc(var(--st) + 14px) 16px 8px; }
 .mes-sel { flex: 1; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .mes-sel > button:not(.mes-nome) { width: 36px; height: 44px; color: var(--muted); font-size: var(--fs-st); font-weight: var(--fw-st); flex: none; }
-.mes-nome { height: 44px; min-width: 128px; overflow: hidden; text-align: center; }
+.mes-nome { height: 44px; flex: 1 1 128px; max-width: 180px; min-width: 0; overflow: hidden; text-align: center; }
 .mes-in { display: block; }
 #mes-label { display: block; font-size: var(--fs-st); font-weight: var(--fw-st); letter-spacing: -.01em; line-height: 24px; }
 #mes-tag { display: block; font: var(--fw-r) var(--fs-r)/18px Geist, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -1154,13 +1154,29 @@ body { font-size: var(--fs-tx); font-weight: var(--fw-tx); }
 
 /* Open Finance (v5.7) */
 button.sw { border: 0; padding: 0; cursor: pointer; min-width: 50px; }
+.of-pagina .pl-topo { margin-inline: 0; }
+.of-pagina > .vazio-txt { margin-inline: 0; }
+.of-acoes { margin-bottom: 14px; }
 .of-banco { margin-bottom: 14px; }
 .of-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
 .of-h .m, .of-conta .m { font-size: var(--fs-r); color: var(--muted); }
 .of-h .m.neg { color: var(--red); }
-.of-conta { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.of-vinc { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-r); color: var(--muted); }
-.of-vinc select { min-height: 44px; max-width: 60%; }
+.of-conta { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.of-vinc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 60%); align-items: center; gap: 10px; font-size: var(--fs-r); color: var(--muted); }
+.of-vinc select { width: 100%; }
+:is(.of-vinc, .cx-campos, .rg-row) select {
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line-hi);
+  border-radius: var(--r-sm);
+  background: var(--solid);
+  color: var(--text);
+  font: inherit;
+}
+.cx-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.linha-vencimentos { align-items: end; }
+.linha-vencimentos input[type=date] { min-width: 0; min-height: 44px; }
 .of-ok { color: var(--green); }
 .of-dif { color: var(--amber); }
 .of-aj { min-height: 32px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--stroke); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; cursor: pointer; }
