@@ -1,24 +1,24 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.29.1';
-import * as C from './calc.js?v=5.29.1';
-import * as P from './planos.js?v=5.29.1';
-import * as L from './lock.js?v=5.29.1';
-import { interpretar, marcar } from './parser.js?v=5.29.1';
-import { icone, vigiarEmojis } from './icons.js?v=5.29.1';
-import * as H from './hoje.js?v=5.29.1';
-import * as F from './folego.js?v=5.29.1';
-import * as V from './dividas.js?v=5.29.1';
-import * as U from './ui.js?v=5.29.1';
-import * as G from './grupos.js?v=5.29.1';
-import * as K from './caixa.js?v=5.29.1';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.29.1';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.29.1';
-import * as A from './ajuda.js?v=5.29.1';
-import * as CX from './caixinhas.js?v=5.29.1';
-import * as FE from './fechamento.js?v=5.29.1';
-import * as AS from './assinaturas.js?v=5.29.1';
-import * as VT from './voltar.js?v=5.29.1';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.30.0';
+import * as C from './calc.js?v=5.30.0';
+import * as P from './planos.js?v=5.30.0';
+import * as L from './lock.js?v=5.30.0';
+import { interpretar, marcar } from './parser.js?v=5.30.0';
+import { icone, vigiarEmojis } from './icons.js?v=5.30.0';
+import * as H from './hoje.js?v=5.30.0';
+import * as F from './folego.js?v=5.30.0';
+import * as V from './dividas.js?v=5.30.0';
+import * as U from './ui.js?v=5.30.0';
+import * as G from './grupos.js?v=5.30.0';
+import * as K from './caixa.js?v=5.30.0';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.30.0';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.30.0';
+import * as A from './ajuda.js?v=5.30.0';
+import * as CX from './caixinhas.js?v=5.30.0';
+import * as FE from './fechamento.js?v=5.30.0';
+import * as AS from './assinaturas.js?v=5.30.0';
+import * as VT from './voltar.js?v=5.30.0';
 
-const VERSAO = '5.29.1';
+const VERSAO = '5.30.0';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -322,10 +322,10 @@ function linhaPagavel(x) {
   const cart = !fat && x.carteiraId ? carteira(x.carteiraId) : null;
   return `<div class="row">
     <div class="ic" style="--c:${ci.c}">${icone(ci.e)}</div>
-    <div class="info" data-a="${fat ? 'ver-fatura' : 'editar-conta'}" data-id="${fat ? x.card.id : x.id}">
-      <div class="t">${esc(x.descricao)}</div>
-      <div class="m">${C.dataBR(x.data)}${fat ? ` · ${plural(x.itens.length, 'compra', 'compras')}${x.saldoAnterior > 0 ? ' · inclui atraso' : ''}${x.rolada ? ' · somada à próxima fatura' : ''}` : ''}${x.recorrenteId ? ' · 🔁' : ''}${x.parteOutro > 0 ? ' · 🤝' : ''}${cart ? ' · ' + esc(cart.nome) : ''} ${tagVenc(x)}</div>
-    </div>
+    <button type="button" class="info extrato-item" data-a="${fat ? 'ver-fatura' : 'editar-conta'}" data-id="${fat ? x.card.id : x.id}">
+      <span class="t">${esc(x.descricao)}</span>
+      <span class="m">${C.dataBR(x.data)}${fat ? ` · ${plural(x.itens.length, 'compra', 'compras')}${x.saldoAnterior > 0 ? ' · inclui atraso' : ''}${x.rolada ? ' · somada à próxima fatura' : ''}` : ''}${x.recorrenteId ? ' · 🔁' : ''}${x.parteOutro > 0 ? ' · 🤝' : ''}${cart ? ' · ' + esc(cart.nome) : ''} ${tagVenc(x)}</span>
+    </button>
     <div class="v">${fmt(x.valor)}</div>
     <button class="chk ${x.pago ? 'on' : ''}" data-a="pagar" data-tipo="${x.tipo}" data-id="${x.id}" aria-label="${x.pago ? 'Desmarcar pagamento' : 'Marcar como pago'}">✓</button>
   </div>`;
@@ -483,14 +483,13 @@ function telaInicio() {
   </div>
   ${passosHTML()}
   ${cxSelo()}
-  <section class="card g hj-cartao">
+  ${precisaDeVoce(r, p, rc)}
+  <section class="hj-cartao">
     <button class="hj-explica" data-a="hj-casc" aria-expanded="${hjCasc}" aria-controls="hj-casc"><span>De onde vem esse número</span>${U.SETA}</button>
     ${hjCascataHTML(casc)}
   </section>
 
   ${hjGraficoHTML()}
-
-  ${precisaDeVoce(r, p, rc)}
 
   ${iaCardHTML()}
 
@@ -835,12 +834,12 @@ function precisaDeVoce(r, p, rc) {
   const l = itensPendentes(r, p, rc);
   const pagos = [...hjPagos.values()];
   const prox = [...r.abertos].filter((x) => !x.pago).sort((a, b) => a.data.localeCompare(b.data))[0];
-  return `<div class="sec">
-    <div class="sec-h"><h3>Precisa de você</h3>${l.length ? `<span class="cont">${l.length}</span>` : ''}</div>
+  return `<section class="sec hj-pendencias" aria-labelledby="hj-pendencias-titulo">
+    <div class="sec-h"><h3 id="hj-pendencias-titulo">Precisa de você</h3>${l.length ? `<span class="cont">${l.length}</span>` : ''}</div>
     ${l.length || pagos.length ? `<div class="pend-lista">${pagos.map(linhaPaga).join('')}${l.slice(0, 4).map(linhaPendente).join('')}</div>
       ${l.length > 4 ? '<button class="link ver-tudo" data-a="pendentes">Ver tudo →</button>' : ''}`
       : `<p class="vazio-txt">Nada pendente.${prox ? ` Próxima conta: ${esc(prox.descricao)} em ${C.dataBR(prox.data)}.` : ''}</p>`}
-  </div>`;
+  </section>`;
 }
 
 function saudeCompacta() {
@@ -857,21 +856,21 @@ function telaLanc() {
   const abas = [['apagar', 'A pagar'], ['pagas', 'Pagas'], ['entradas', 'Entradas'], ['transf', 'Transferências'], ['cartoes', 'Cartões']];
   if (modCom()) abas.push(['comissoes', '💼 Comissões']);
   else if (sub === 'comissoes') sub = 'apagar';
-  const pills = `<div class="pills">${abas.map(([k, t]) => `<button class="pill g ${sub === k ? 'active' : ''}" data-a="sub" data-id="${k}">${t}</button>`).join('')}</div>`;
+  const pills = `<div class="pills extrato-filtros" role="group" aria-label="Filtrar movimentos">${abas.map(([k, t]) => `<button class="pill g ${sub === k ? 'active' : ''}" data-a="sub" data-id="${k}" aria-pressed="${sub === k}">${t}</button>`).join('')}</div>`;
   const r = C.resumoMes(D, ym);
   let corpo = '';
   if (sub === 'apagar' || sub === 'pagas') {
     const pagas = sub === 'pagas';
     const l = (pagas ? r.pagos : r.abertos).sort(pagas ? (a, b) => (b.pagoEm || '').localeCompare(a.pagoEm || '') : (a, b) => a.data.localeCompare(b.data));
     corpo = l.length
-      ? `<div class="total-linha"><span>${plural(l.length, 'conta', 'contas')}</span><span>Total <b>${fmt(C.soma(l))}</b></span></div><div class="list g">${l.map(linhaPagavel).join('')}</div>`
+      ? `<div class="total-linha"><span>${plural(l.length, 'conta', 'contas')}</span><span>Total <b>${fmt(C.soma(l))}</b></span></div><div class="list extrato-lista">${l.map(linhaPagavel).join('')}</div>`
       : `<div class="vazio g"><span class="big">${pagas ? '🧾' : '🎉'}</span>${pagas ? 'Nenhuma conta paga neste mês ainda' : 'Nada a pagar neste mês.<br>Cadastre aluguel, luz e outras contas para ver o que vence e quando.'}${pagas ? '' : vazioBtn('Nova conta a pagar', 'nova-conta')}</div>`;
   } else if (sub === 'entradas') {
     const l = [...r.entradas].sort((a, b) => a.data.localeCompare(b.data));
     const tr = D.transferencias.filter((t) => C.noMes(t.data, ym)).sort((a, b) => a.data.localeCompare(b.data));
     corpo = l.length
       ? `<div class="total-linha"><span>${plural(l.length, 'entrada', 'entradas')}</span><span>Total <b>${fmt(C.soma(l))}</b></span></div>
-        <div class="list g">${l.map((e) => {
+        <div class="list extrato-lista">${l.map((e) => {
           const cart = e.carteiraId ? carteira(e.carteiraId) : null;
           return `<div class="row"><div class="ic" style="--c:${e.comissaoId ? '#fbbf24' : '#4ade80'}">${e.comissaoId ? '💼' : '💰'}</div>
             <div class="info" data-a="editar-entrada" data-id="${e.id}"><div class="t">${esc(e.descricao)}</div>
@@ -880,21 +879,25 @@ function telaLanc() {
         }).join('')}</div>`
       : `<div class="vazio g"><span class="big">💰</span>Nenhuma entrada neste mês.<br>Registre o salário e outros recebimentos para saber quanto pode gastar.${vazioBtn('Nova entrada', 'nova-entrada')}</div>`;
     if (tr.length) {
-      corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3><button data-a="sub" data-id="transf">Ver todas</button></div><div class="list g">${tr.map((t) => linhaTransf(t)).join('')}</div>
+      corpo += `<div class="sec"><div class="sec-h"><h3>Transferências</h3><button data-a="sub" data-id="transf">Ver todas</button></div><div class="list extrato-lista">${tr.map((t) => linhaTransf(t)).join('')}</div>
         <p class="sub tr-nota">Transferências não contam como entrada nem saída.</p></div>`;
     }
   } else if (sub === 'transf') {
     const tr = D.transferencias.filter((t) => C.noMes(t.data, ym)).sort((a, b) => b.data.localeCompare(a.data));
-    corpo = `${tr.length ? `<div class="total-linha"><span>${plural(tr.length, 'transferência', 'transferências')}</span><span>Não contam nos totais</span></div>
-      <div class="list g">${tr.map((t) => linhaTransf(t)).join('')}</div>`
-      : `<div class="vazio g"><span class="big">🔁</span>Nenhuma transferência neste mês.<br>Passou dinheiro de uma conta para outra? Registre aqui para os saldos baterem.`}
-      ${C.contasBancarias(D).length >= 2 ? vazioBtn('Nova transferência', 'nova-transf') : ''}${tr.length ? '' : '</div>'}`;
+    const nova = C.contasBancarias(D).length >= 2 ? vazioBtn('Nova transferência', 'nova-transf') : '';
+    corpo = tr.length
+      ? `<div class="total-linha"><span>${plural(tr.length, 'transferência', 'transferências')}</span><span>Não contam nos totais</span></div>
+        <div class="list extrato-lista">${tr.map((t) => linhaTransf(t)).join('')}</div>${nova}`
+      : `<div class="vazio g"><span class="big">🔁</span>Nenhuma transferência neste mês.<br>Passou dinheiro de uma conta para outra? Registre aqui para os saldos baterem.${nova}</div>`;
   } else if (sub === 'comissoes') {
     corpo = telaComissoes();
   } else {
     corpo = telaCartoes();
   }
-  return pills + corpo;
+  return `<section class="extrato" aria-labelledby="extrato-titulo">
+    <h1 id="extrato-titulo">Movimentos</h1>
+    ${pills}${corpo}
+  </section>`;
 }
 
 // ----- Comissões -----
@@ -1153,20 +1156,25 @@ function telaPlanejar() {
   const metaPct = meta && meta.alvo > 0 ? Math.round((meta.guardado / meta.alvo) * 100) : 0;
   return `
   <div class="pl-topo"><span class="cap">Planejar</span><h1>O que vem pela frente</h1></div>
-  <button class="card g pl-card" data-a="ir" data-id="folego">
-    <span class="pl-h"><span>Quantos meses eu aguento</span><span>→</span></span>
-    <span class="pl-dura"><b class="${r.acaba === 0 ? 'neg' : ''}">${dura}</b><span>${ate}</span></span>
-    <span class="pl-regua" aria-hidden="true">${regua}</span>
+  <button class="card g pl-card pl-projecao" data-a="ir" data-id="fluxo">
+    <span class="pl-h"><span>Saldo previsto · 60 dias</span><span aria-hidden="true">→</span></span>
+    <span class="pl-quando">${fmt(pj.min.s)}</span>
+    <span class="pl-nota ${pj.min.s < 0 ? 'neg' : ''}">Menor saldo previsto · ${C.dataBR(pj.min.d)}</span>
+    ${linhaMini(pj.serie, 320, 76)}
   </button>
-  ${cardDiv}
-  <div class="pl-duo">
-    <button class="card g pl-card" data-a="ir" data-id="fluxo"><span class="pl-h"><span>Fluxo · 60 dias</span></span>${linhaMini(pj.serie)}
-      <span class="pl-nota ${pj.min.s < 0 ? 'neg' : ''}">${pj.min.s < 0 ? `falta dia ${Number(pj.min.d.slice(8))}` : `aperta dia ${Number(pj.min.d.slice(8))}`}</span></button>
+  <section class="pl-ferramentas sec" aria-labelledby="pl-ferramentas-titulo">
+    <div class="sec-h"><h3 id="pl-ferramentas-titulo">Ferramentas do plano</h3></div>
+    <button class="card g pl-card pl-folego" data-a="ir" data-id="folego">
+      <span class="pl-h"><span>Quantos meses eu aguento</span><span>→</span></span>
+      <span class="pl-dura"><b class="${r.acaba === 0 ? 'neg' : ''}">${dura}</b><span>${ate}</span></span>
+      <span class="pl-regua" aria-hidden="true">${regua}</span>
+    </button>
+    ${cardDiv}
     <button class="card g pl-card" data-a="pl-orc"><span class="pl-h"><span>Orçamentos</span></span>
       <span class="pl-num">${orc.length ? `${perto} de ${orc.length}` : '—'}</span><span class="pl-nota ${perto ? 'warn' : ''}">${orc.length ? (perto ? 'perto do limite' : 'tudo dentro') : 'nenhum ainda'}</span></button>
-  </div>
-  ${asCardPlanejar()}
-  ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Caixinhas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
+    ${asCardPlanejar()}
+    ${meta ? `<button class="card g pl-card pl-meta" data-a="editar-meta" data-id="${meta.id}"><span><span class="pl-h"><span>Caixinhas</span></span><span class="pl-mt">${esc(meta.nome)}</span></span><b>${metaPct}%</b></button>` : ''}
+  </section>
 
   <div class="sec" id="pl-orcamentos">
     <div class="sec-h"><h3>Orçamentos de ${C.nomeMes(ym).toLowerCase()}</h3><button data-a="novo-orcamento">+ Novo</button></div>
@@ -2710,7 +2718,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.29.1');
+    const X = await import('./planilha.js?v=5.30.0');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -4918,7 +4926,12 @@ const ACOES = {
   'cfg-inicio': () => configInicio(),
   'cfg-categorias': () => configCategorias(),
   ir: (id) => trocarTela(id),
-  sub: (id) => { sub = id; render(); },
+  sub: (id, el) => {
+    const focado = document.activeElement === el;
+    sub = id;
+    render();
+    if (focado) $('.extrato-filtros [aria-pressed="true"]')?.focus();
+  },
   novo: () => abrirLancar(),
   'lancar-aba': (id) => abrirLancar(id),
   'form-completo': menuNovo,

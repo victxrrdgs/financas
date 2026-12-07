@@ -1,6 +1,6 @@
 // Números da tela Hoje (v4.1): cascata do "pode gastar", série de 30 dias e categorias contra a média.
 // Funções puras: recebem os dados e devolvem objetos; o HTML fica no app.js.
-import * as C from './calc.js?v=5.29.1';
+import * as C from './calc.js?v=5.30.0';
 
 const DIAS_GRAFICO = 30;
 

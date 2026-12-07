@@ -928,8 +928,6 @@ form .chk-l, .chk-l { font: var(--fw-tx) var(--fs-tx) Geist, sans-serif; text-tr
 .pl-prog { display: block; height: 6px; background: var(--line-hi); border-radius: 6px; overflow: hidden; margin-top: 12px; }
 .pl-prog span { display: block; height: 100%; background: var(--lime); border-radius: 6px; }
 .pl-rod { display: flex; justify-content: space-between; font-size: var(--fs-r); font-weight: var(--fw-r); color: var(--muted); margin-top: 8px; }
-.pl-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.pl-duo .pl-card { margin-top: 0; padding: 16px; }
 .pl-mini { display: block; width: 100%; height: 40px; margin-top: 12px; }
 .pl-num { display: block; font-size: var(--fs-t); font-weight: var(--fw-t); letter-spacing: -.05em; margin-top: 10px; }
 .pl-nota { display: block; font-size: var(--fs-r); font-weight: var(--fw-r); margin-top: 6px; color: var(--text-2); }
@@ -1305,3 +1303,71 @@ form input.campo-erro, form select.campo-erro, input.campo-erro { border-color: 
 .grp-pag .btn { width: 100%; margin-top: 12px; }
 .grp-parc { color: var(--text-2); }
 .grp-parc b { font-weight: var(--fw-tx); color: var(--text); }
+
+/* Ritmo: agenda em Hoje, extrato em Movimentos e projeção em Planejar. */
+.hj-pendencias, .hj-cartao, .extrato, .pl-topo, .pl-projecao, .pl-ferramentas {
+  margin-inline: 4px;
+}
+.hj-pendencias { margin-top: 24px; }
+.hj-pendencias .sec-h, .pl-ferramentas .sec-h { margin-inline: 0; }
+.hj-pendencias .pend-lista { gap: 0; }
+.hj-pendencias .pend-lista .pend {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding-inline: 0;
+}
+.hj-pendencias .pg.branco {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line-hi);
+}
+.hj-cartao { padding-inline: 0; border-bottom: 1px solid var(--line); }
+.hj-cartao .hj-casc { margin-inline: 0; }
+.hj-chart text { stroke: none; }
+
+.extrato h1 {
+  margin: 18px 0 8px;
+  font-size: var(--fs-t);
+  font-weight: var(--fw-t);
+  letter-spacing: -.05em;
+}
+.extrato-filtros { margin: 0 -4px 14px; padding: 1px 4px 3px; gap: 16px; }
+.extrato-filtros .pill {
+  padding-inline: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.extrato-filtros .pill.active {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--lime);
+}
+.extrato-filtros .pill:focus-visible { outline-offset: -2px; }
+.extrato .total-linha { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.extrato-lista { border-radius: 0; overflow: visible; }
+.extrato-lista .row { padding: 10px 0; gap: 8px; }
+.extrato-lista .ic { width: 32px; height: 32px; border-radius: 9px; }
+.extrato-item { min-height: 44px; text-align: start; }
+.extrato-item .t { display: block; }
+.extrato-lista .chk { width: 44px; height: 44px; }
+
+.pl-topo { padding-inline: 0; }
+.card.pl-projecao { width: calc(100% - 8px); background: var(--solid); }
+.pl-projecao .pl-mini { height: 76px; margin-top: 18px; }
+.pl-projecao .pl-mini path { stroke: var(--lime); }
+.pl-ferramentas .pl-card {
+  min-height: 58px;
+  margin-top: 0;
+  padding: 14px 0;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.pl-ferramentas .pl-folego .pl-dura b { font-size: var(--fs-t); }
+.pl-ferramentas .pl-folego .pl-regua { height: 14px; max-width: 150px; }
+
+:is(.hj-pendencias, .hj-cartao, .extrato, .pl-ferramentas) button:focus-visible,
+.pl-projecao:focus-visible { outline: 2px solid var(--lime); }

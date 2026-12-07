@@ -25,7 +25,7 @@ Os dados ficam no Firebase (Firestore), sincronizados entre computador e celular
 - Fechamento do mês: nos 10 primeiros dias, guarda a sobra numa meta e ajusta orçamentos
 - Dividir contas com outra pessoa (cada um vê o que deve)
 - **Radar de assinaturas** (Planejar): acha o que cobra todo mês nos lançamentos, no cartão e no Open Finance, mostra a linha do tempo do ano, o total por ano e avisa quando o valor sobe
-- Testes das regras: `node --test tests/`
+- Testes das regras: `node --test tests/*.test.mjs`
 
 ## Segurança
 O repositório é público, mas **nenhum dado financeiro fica aqui**. A configuração em
@@ -37,3 +37,5 @@ O repositório é público, mas **nenhum dado financeiro fica aqui**. A configur
 - `store.js` — acesso ao Firebase (ou modo local de teste se `firebase-config.js` estiver vazio)
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalação como app
 - `firestore.rules` — cópia das regras de segurança aplicadas no Firebase
+
+[Revisão técnica e alterações do Ritmo](docs/revisao-tecnica.md)
