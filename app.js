@@ -1,24 +1,24 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.29';
-import * as C from './calc.js?v=5.29';
-import * as P from './planos.js?v=5.29';
-import * as L from './lock.js?v=5.29';
-import { interpretar, marcar } from './parser.js?v=5.29';
-import { icone, vigiarEmojis } from './icons.js?v=5.29';
-import * as H from './hoje.js?v=5.29';
-import * as F from './folego.js?v=5.29';
-import * as V from './dividas.js?v=5.29';
-import * as U from './ui.js?v=5.29';
-import * as G from './grupos.js?v=5.29';
-import * as K from './caixa.js?v=5.29';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.29';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.29';
-import * as A from './ajuda.js?v=5.29';
-import * as CX from './caixinhas.js?v=5.29';
-import * as FE from './fechamento.js?v=5.29';
-import * as AS from './assinaturas.js?v=5.29';
-import * as VT from './voltar.js?v=5.29';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.29.1';
+import * as C from './calc.js?v=5.29.1';
+import * as P from './planos.js?v=5.29.1';
+import * as L from './lock.js?v=5.29.1';
+import { interpretar, marcar } from './parser.js?v=5.29.1';
+import { icone, vigiarEmojis } from './icons.js?v=5.29.1';
+import * as H from './hoje.js?v=5.29.1';
+import * as F from './folego.js?v=5.29.1';
+import * as V from './dividas.js?v=5.29.1';
+import * as U from './ui.js?v=5.29.1';
+import * as G from './grupos.js?v=5.29.1';
+import * as K from './caixa.js?v=5.29.1';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.29.1';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.29.1';
+import * as A from './ajuda.js?v=5.29.1';
+import * as CX from './caixinhas.js?v=5.29.1';
+import * as FE from './fechamento.js?v=5.29.1';
+import * as AS from './assinaturas.js?v=5.29.1';
+import * as VT from './voltar.js?v=5.29.1';
 
-const VERSAO = '5.29';
+const VERSAO = '5.29.1';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -2710,7 +2710,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.29');
+    const X = await import('./planilha.js?v=5.29.1');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
