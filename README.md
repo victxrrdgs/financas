@@ -39,3 +39,5 @@ O repositório é público, mas **nenhum dado financeiro fica aqui**. A configur
 - `firestore.rules` — cópia das regras de segurança aplicadas no Firebase
 
 [Revisão técnica e alterações do Ritmo](docs/revisao-tecnica.md)
+
+[Interface azul acinzentada e validação da v5.31.0](docs/design-azul.md)

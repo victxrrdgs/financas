@@ -1,24 +1,24 @@
-import { criarStore, modoLocal, COLECOES } from './store.js?v=5.30.0';
-import * as C from './calc.js?v=5.30.0';
-import * as P from './planos.js?v=5.30.0';
-import * as L from './lock.js?v=5.30.0';
-import { interpretar, marcar } from './parser.js?v=5.30.0';
-import { icone, vigiarEmojis } from './icons.js?v=5.30.0';
-import * as H from './hoje.js?v=5.30.0';
-import * as F from './folego.js?v=5.30.0';
-import * as V from './dividas.js?v=5.30.0';
-import * as U from './ui.js?v=5.30.0';
-import * as G from './grupos.js?v=5.30.0';
-import * as K from './caixa.js?v=5.30.0';
-import { comTempo, buscar, carregarScript } from './rede.js?v=5.30.0';
-import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.30.0';
-import * as A from './ajuda.js?v=5.30.0';
-import * as CX from './caixinhas.js?v=5.30.0';
-import * as FE from './fechamento.js?v=5.30.0';
-import * as AS from './assinaturas.js?v=5.30.0';
-import * as VT from './voltar.js?v=5.30.0';
+import { criarStore, modoLocal, COLECOES } from './store.js?v=5.31.0';
+import * as C from './calc.js?v=5.31.0';
+import * as P from './planos.js?v=5.31.0';
+import * as L from './lock.js?v=5.31.0';
+import { interpretar, marcar } from './parser.js?v=5.31.0';
+import { icone, vigiarEmojis } from './icons.js?v=5.31.0';
+import * as H from './hoje.js?v=5.31.0';
+import * as F from './folego.js?v=5.31.0';
+import * as V from './dividas.js?v=5.31.0';
+import * as U from './ui.js?v=5.31.0';
+import * as G from './grupos.js?v=5.31.0';
+import * as K from './caixa.js?v=5.31.0';
+import { comTempo, buscar, carregarScript } from './rede.js?v=5.31.0';
+import { verificarHumano, PORTEIRO } from './turnstile.js?v=5.31.0';
+import * as A from './ajuda.js?v=5.31.0';
+import * as CX from './caixinhas.js?v=5.31.0';
+import * as FE from './fechamento.js?v=5.31.0';
+import * as AS from './assinaturas.js?v=5.31.0';
+import * as VT from './voltar.js?v=5.31.0';
 
-const VERSAO = '5.30.0';
+const VERSAO = '5.31.0';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -624,11 +624,11 @@ function hjGraficoHTML() {
       <path class="desenha" pathLength="1" d="${linha}" fill="none" stroke="var(--red)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#hj-abaixo)"/>
       ${pontos}${marcas}
       <circle class="pop" style="--d:1.3s" cx="${x(pior).toFixed(1)}" cy="${y(serie[pior].s).toFixed(1)}" r="4.5" fill="var(--red)"/>
-      ${pior !== N ? `<circle class="pop" style="--d:1.8s" cx="${x(N).toFixed(1)}" cy="${y(serie[N].s).toFixed(1)}" r="4.5" fill="var(--lime)"/>` : ''}
+      ${pior !== N ? `<circle class="pop" style="--d:1.8s" cx="${x(N).toFixed(1)}" cy="${y(serie[N].s).toFixed(1)}" r="4.5" fill="var(--azul)"/>` : ''}
       <g><line id="hj-cl" y1="${T}" y2="${H - B}" x1="${x(hjCursor).toFixed(1)}" x2="${x(hjCursor).toFixed(1)}" stroke="var(--faint)" stroke-width="1"/><circle id="hj-cc" cx="${x(hjCursor).toFixed(1)}" cy="${y(serie[hjCursor].s).toFixed(1)}" r="5" fill="var(--text)" stroke="var(--bg)" stroke-width="2"/></g>
     </svg>
     ${alerta}
-    <div class="hj-leg"><span><i style="background:var(--text)"></i>Entrada</span><span><i style="background:var(--faint)"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Mais apertado</span><span><i style="background:var(--lime)"></i>Em 30 dias</span></div>
+    <div class="hj-leg"><span><i style="background:var(--text)"></i>Entrada</span><span><i style="background:var(--faint)"></i>Conta ou fatura</span><span><i style="background:var(--red)"></i>Mais apertado</span><span><i style="background:var(--azul)"></i>Em 30 dias</span></div>
     <button class="hj-link" data-a="ir" data-id="fluxo">Ver fluxo de 60 dias →</button>
   </section>`;
 }
@@ -817,26 +817,31 @@ function itensPendentes(r, p, rc) {
 
 function linhaPendente(x) {
   const btn = x.pagar
-    ? `<button class="pg branco" data-a="pagar-pendente" data-tipo="${x.pagar.tipo}" data-id="${x.pagar.id}">Paguei →</button>`
+    ? `<button class="pg branco" data-a="pagar-pendente" data-tipo="${x.pagar.tipo}" data-id="${x.pagar.id}">Paguei</button>`
     : '<span class="seta">→</span>';
   const abre = x.acao || (x.pagar ? `data-a="${x.pagar.tipo === 'fatura' ? 'ver-fatura' : 'editar-conta'}" data-id="${x.pagar.tipo === 'fatura' ? x.pagar.card.id : x.pagar.id}"` : '');
+  const simbolo = x.pagar ? (x.pagar.tipo === 'fatura' ? '💳' : C.catInfo(x.pagar.categoria).e) : '📅';
   return `<div class="pend">
+    <span class="pend-ic" aria-hidden="true">${icone(simbolo)}</span>
     <div class="info" ${abre}><div class="t">${esc(x.t)}</div><div class="m ${x.sCls || (x.cor === 'amber' ? 'warn' : '')}">${x.s}${x.v !== undefined ? ` · ${fmt(x.v)}` : ''}</div></div>
     ${btn}
   </div>`;
 }
 
 // Conta que acabou de ser paga pelo "Paguei": fica no lugar com o ✓ lima por alguns segundos.
-const linhaPaga = (x) => `<div class="pend pago"><div class="info"><div class="t">${esc(x.t)}</div><div class="m pos">paga agora · ${fmt(x.v)}</div></div>
+const linhaPaga = (x) => `<div class="pend pago"><span class="pend-ic" aria-hidden="true">${icone(C.catInfo(x.categoria).e)}</span><div class="info"><div class="t">${esc(x.t)}</div><div class="m pos">paga agora · ${fmt(x.v)}</div></div>
   <span class="pend-ok pop-agora" role="img" aria-label="Pago"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>`;
 
 function precisaDeVoce(r, p, rc) {
   const l = itensPendentes(r, p, rc);
-  const pagos = [...hjPagos.values()];
+  const linhas = l.slice(0, 4).map(linhaPendente);
+  for (const pago of [...hjPagos.values()].sort((a, b) => a.posicao - b.posicao)) {
+    linhas.splice(Math.min(pago.posicao, linhas.length), 0, linhaPaga(pago));
+  }
   const prox = [...r.abertos].filter((x) => !x.pago).sort((a, b) => a.data.localeCompare(b.data))[0];
   return `<section class="sec hj-pendencias" aria-labelledby="hj-pendencias-titulo">
     <div class="sec-h"><h3 id="hj-pendencias-titulo">Precisa de você</h3>${l.length ? `<span class="cont">${l.length}</span>` : ''}</div>
-    ${l.length || pagos.length ? `<div class="pend-lista">${pagos.map(linhaPaga).join('')}${l.slice(0, 4).map(linhaPendente).join('')}</div>
+    ${linhas.length ? `<div class="pend-lista">${linhas.join('')}</div>
       ${l.length > 4 ? '<button class="link ver-tudo" data-a="pendentes">Ver tudo →</button>' : ''}`
       : `<p class="vazio-txt">Nada pendente.${prox ? ` Próxima conta: ${esc(prox.descricao)} em ${C.dataBR(prox.data)}.` : ''}</p>`}
   </section>`;
@@ -1196,7 +1201,7 @@ function telaPlanejar() {
       const pct = CX.pct(m);
       const ritmo = cxRitmo(m, h) ? ` · ${cxRitmo(m, h)}` : '';
       return `<button class="meta g" data-a="editar-meta" data-id="${m.id}">
-        ${anel(pct, m.cor || '#c6f432', esc(m.emoji || '🎯'))}
+        ${anel(pct, m.cor || '#bed0f6', esc(m.emoji || '🎯'))}
         <div class="info"><div class="t">${esc(m.nome)}</div>
         <div class="v">${fmt(m.guardado)} <span class="t-r" style="color:var(--faint)">de ${fmt(m.alvo)}</span></div>
         <div class="m">${pct >= 100 ? '🎉 Chegou lá!' : `${pct}%${ritmo}`}</div></div>
@@ -1401,20 +1406,29 @@ function telaMais() {
   const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   // Fluxo e Dívidas moram em Planejar (decisão do usuário, 01/12).
   const cx = conexao(); const saldoDiv = cx ? C.saldoDivisao(divItens, usuario.uid) : 0;
-  const itens = [
+  const atividade = [
     ['Relatórios', 'Gastos por categoria e comparação com meses anteriores', ic('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>'), 'data-a="ir" data-id="relatorios"'],
     ['Dividir contas', divResumo(cx, saldoDiv), ic('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-3 3-5 6-5s5 2 6 5M14 15c3 0 5 2 6 5"/>'), 'data-a="ir-grupos"'],
     ...(modCom() ? [['Comissões', 'Vendas e comissões a receber', ic('<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/>'), 'data-a="ir-comissoes"']] : []),
     ['Caixa de entrada', D.capturas.length ? `${plural(D.capturas.length, 'gasto capturado', 'gastos capturados')} para revisar` : 'Gastos lidos das notificações do banco', ic('<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>'), 'data-a="ir" data-id="caixa"'],
+  ];
+  const integracoes = [
+    ...(ofDono() ? [['Open Finance', ofResumo(), ic('<path d="m3 9 9-6 9 6M4 10h16M6 12v6m6-6v6m6-6v6M3 21h18"/>'), 'data-a="ir-of"']] : []),
     ['Regras de categoria', D.regras.length ? `${plural(D.regras.length, 'regra aprendida', 'regras aprendidas')}` : 'O que o bot aprende quando você muda a categoria', ic('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>'), 'data-a="ir" data-id="regras"'],
     ['Insights com IA', prefs().iaDesligada ? 'Desligado · toque para ligar' : 'Ligado · insight do dia e Pergunte (Gemini)', ic('<path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>'), 'data-a="ia-toggle"'],
     ['Bot do Telegram', (D.config.find((x) => x.id === 'telegram') || {}).conectado ? 'Ligado · avisos e lançamentos pelo chat' : 'Lance pelo Telegram e receba avisos', ic('<path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15z"/>'), 'data-a="cfg-telegram"'],
+  ];
+  const configuracao = [
     ['Perfil e configurações', 'Conta, bloqueio, backup, módulos', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'), 'data-a="ir" data-id="conta"'],
   ];
+  const secao = (titulo, itens) => `<section class="sec"><div class="sec-h"><h3>${titulo}</h3></div>
+    <nav class="list g mais" aria-label="${titulo}">${itens.map(([t, d, i, a]) => `<button class="row" ${a}>
+    <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">→</span></button>`).join('')}</nav></section>`;
   const nome = prefs().apelido || (usuario.displayName || '').split(' ')[0] || 'Você';
   return `<div class="mais-topo"><span class="avatar mais-av">${avatarHTML()}</span><div><div class="mais-nome">${esc(nome)}</div><div class="mais-sync">${esc(syncStatus || 'Sincronizado')}</div></div></div>
-  <nav class="list g mais" aria-label="Mais opções">${itens.map(([t, d, i, a]) => `<button class="row" ${a}>
-    <span class="mais-ic">${i}</span><span class="info"><span class="t">${t}</span><span class="m">${d}</span></span><span class="seta">→</span></button>`).join('')}</nav>`;
+  ${secao('Atividade', atividade)}
+  ${secao('Integrações e captura', integracoes)}
+  ${secao('Configuração', configuracao)}`;
 }
 
 // ----- Radar de assinaturas (Fase 6, v5.21): cobranças que se repetem todo mês, linha do tempo do ano e aviso de aumento -----
@@ -1845,12 +1859,13 @@ function abrirLancar(aba = 'gasto') {
     <div class="lz-campo"><div class="lz-espelho" aria-hidden="true"></div>
       <input id="lz-txt" autocomplete="off" spellcheck="false" placeholder="${aba === 'entrada' ? '1.200 salário itaú' : aba === 'apagar' ? '119,90 internet 10/12' : '45,90 mercado ontem'}"></div>
     ${sug.length ? `<div class="lz-sug">${sug.map((t) => `<button type="button" class="lz-s" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
-    <div class="lz-grid">
+    <details class="lz-previa"><summary>Conferir campos</summary><div class="lz-grid">
       <label><span>Valor</span><input id="lz-valor" inputmode="decimal" placeholder="—"></label>
       <label><span>Onde</span><select id="lz-cart"><option value="">—</option>${D.carteiras.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><small id="lz-fat"></small></label>
       <label><span id="lz-cat-lbl">Categoria</span><select id="lz-cat">${cats}</select></label>
       <label><span>Data</span><input id="lz-data" type="date" value="${C.hojeISO()}"></label>
     </div>
+    </details>
     ${aba === 'gasto' && alvosDividir().length ? `<label class="lz-div"><span>🤝 Dividir</span><select id="lz-div"><option value="">Não dividir</option>${alvosDividir().map((g) => `<option value="${g.id}">${esc(nomeAlvo(g))}${G.eh11(g) ? ' · meio a meio' : ' · igual entre todos'}</option>`).join('')}</select></label>` : ''}
     <p class="lz-impacto" id="lz-imp"></p>
     <button type="button" class="btn primary big lz-ok" id="lz-ok" disabled>${BTN_LANCAR[aba]}</button>
@@ -1883,6 +1898,7 @@ function ligarLancar(aba) {
       } else if (!mexido.valor) campos.valor.value = '';  // texto sem valor: Lançar fica desativado
     }
     const l = lido();
+    if (doTexto && l.valor > 0) $('.lz-previa').open = true;
     $('#lz-cat-lbl').textContent = mexido.cat ? 'Categoria' : 'Categoria · sugerida';
     const fat = l.cart && l.cart.tipo === 'cartao' && l.data ? C.parcelasDe({ data: l.data, valor: l.valor || 0, parcelas: 1 }, l.cart)[0] : null;
     $('#lz-fat').textContent = fat ? `fatura ${C.nomeMes(fat.ym, true).toLowerCase()}` : '';
@@ -1899,7 +1915,7 @@ function ligarLancar(aba) {
   $$('#lz [data-sug]').forEach((b) => b.addEventListener('click', () => { txt.value = b.dataset.sug; atualizar(true); txt.focus(); }));
   txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) ok.click(); });
   ok.addEventListener('click', () => salvarLancamento(lido()));
-  setTimeout(() => txt.focus(), 50);
+  txt.focus({ preventScroll: true });
   atualizar(true);
 }
 
@@ -2334,7 +2350,7 @@ function cxMover(m, v, sinal, carteiraId) {
 
 function formMeta(m) {
   const novo = !m;
-  m = m || { nome: '', emoji: '🎯', alvo: null, guardado: 0, prazo: '', cor: '#c6f432' };
+  m = m || { nome: '', emoji: '🎯', alvo: null, guardado: 0, prazo: '', cor: '#bed0f6' };
   const emojis = ['🎯', '🏝️', '🚗', '🏠', '🛟', '🎓', '💍', '📱', '✈️', '🐶'];
   const pct = m.alvo > 0 ? Math.round((m.guardado / m.alvo) * 100) : 0;
   const bancos = C.contasBancarias(D);
@@ -2363,7 +2379,7 @@ function formMeta(m) {
     const f = new FormData(ev.target);
     const alvo = C.parseValor(f.get('alvo'));
     if (!(alvo > 0)) { erroCampo(ev.target.alvo, f.get('alvo') ? MSG_VALOR : 'Informe quanto quer juntar'); return; }
-    const cor = ['#c6f432', '#ff7a45', '#a78bfa', '#22d3ee', '#f472b6'][D.metas.length % 5];
+    const cor = ['#bed0f6', '#ff7a45', '#a78bfa', '#22d3ee', '#f472b6'][D.metas.length % 5];
     const dados = { nome: f.get('nome').trim(), emoji: f.get('emoji') || '🎯', alvo, prazo: f.get('prazo') || '' };
     if (novo) store.adicionar('metas', { ...dados, cor, guardado: C.parseValor(f.get('guardado')) || 0 });
     else store.atualizar('metas', m.id, dados);
@@ -2718,7 +2734,7 @@ async function exportarPlanilha() {
   gerandoPlanilha = true;
   toast('Gerando planilha…');
   try {
-    const X = await import('./planilha.js?v=5.30.0');
+    const X = await import('./planilha.js?v=5.31.0');
     const { blob, lancamentos } = await X.gerarPlanilha({ D, ym, nomeCarteira: (id) => (CX.ehCaixinha(id) ? nomeConta(id) : carteira(id)?.nome || ''), usuario: prefs().apelido || (usuario.displayName || '').split(' ')[0] });
     baixar(`financas-${ym}.xlsx`, blob, blob.type);
     toast(`Planilha de ${C.rotuloMes(ym).toLowerCase()} pronta · ${plural(lancamentos, 'lançamento', 'lançamentos')}`);
@@ -3097,7 +3113,7 @@ function guiaDividas(ds, sim, aporte, minimo) {
   const extras = `${eSe ? `<div class="sec"><div class="sec-h"><h3>E se…</h3></div><div class="list g guia">${eSe}</div></div>` : ''}
   ${dicas ? `<div class="sec"><div class="sec-h"><h3>Dicas para as suas dívidas</h3></div><div class="list g guia">${dicas}</div></div>` : ''}`;
   return `<div class="sec"><div class="sec-h"><h3>Seu plano, passo a passo</h3></div>
-    <div class="list g guia">${passos.map((p, i) => `<div class="row"><div class="ic" style="--c:#c6f432">${i + 1}</div><div class="info"><div class="t">${esc(p.t)}</div><div class="m">${p.d}</div></div></div>`).join('')}</div></div>
+    <div class="list g guia">${passos.map((p, i) => `<div class="row"><div class="ic" style="--c:#bed0f6">${i + 1}</div><div class="info"><div class="t">${esc(p.t)}</div><div class="m">${p.d}</div></div></div>`).join('')}</div></div>
   <div class="sec"><div class="sec-h"><h3>Comparar estratégias</h3></div><div class="list g guia">${cmp}</div>
     <p class="vazio-txt" style="margin-top:8px">Mesmo valor mensal nas duas primeiras. Os juros da fatura atrasada (rotativo) param de crescer quando os juros chegam a 100% da dívida, como manda a lei.</p></div>
   ${extras}
@@ -3252,7 +3268,7 @@ function dvFestejarMes(k) {
   const restam = ds.filter((d) => (ln.saldos[d.id] || 0) > 0.005).length;
   dvFesta(`${nomes.join(' e ')} ${nomes.length > 1 ? 'quitadas' : 'quitada'}!`,
     `Em ${dvMes(k, true)}. ${restam ? (restam === 1 ? 'Falta 1 dívida.' : `Faltam ${restam} dívidas.`) : 'Você fica livre das dívidas.'}`,
-    [...ln.quitadas.map((id) => cores[id]), '#c6f432'], $(`.dv-col[data-id="${k}"]`), !restam);
+    [...ln.quitadas.map((id) => cores[id]), '#bed0f6'], $(`.dv-col[data-id="${k}"]`), !restam);
 }
 
 function dvParar() { clearInterval(dvTocando); dvTocando = null; const b = $('#dv-play span'); if (b) b.textContent = 'Ver mês a mês'; }
@@ -3278,7 +3294,7 @@ function dvConferirQuitadas() {
   if (!sumiram.length) return;
   setTimeout(() => dvFesta(`${sumiram.map((d) => d.nome).join(' e ')} ${sumiram.length > 1 ? 'quitadas' : 'quitada'}!`,
     ds.length ? (ds.length === 1 ? 'Falta 1 dívida. Continue assim.' : `Faltam ${ds.length} dívidas. Continue assim.`) : 'Você está livre das dívidas!',
-    ['#c6f432', ...V.CORES], $('.dv-card') || $('#conteudo'), !ds.length), 400);
+    ['#bed0f6', ...V.CORES], $('.dv-card') || $('#conteudo'), !ds.length), 400);
 }
 
 // Abas de estratégia com sublinhado que desliza; a lista na ordem de ataque abre a dica de cada dívida.
@@ -4983,8 +4999,10 @@ const ACOES = {
     if (el.dataset.tipo === 'fatura') { ACOES.pagar(id, el); return; }
     const c = D.contas.find((x) => x.id === id); if (!c) return;
     const antes = { pago: c.pago, pagoEm: c.pagoEm || null, carteiraId: c.carteiraId || null };
-    hjPagos.set(c.id, { t: c.descricao, v: c.valor });
-    clearTimeout(hjPagos.t); hjPagos.t = setTimeout(() => { hjPagos.clear(); agendarRender(); }, 4000);
+    const linha = el.closest('.pend');
+    const posicao = [...linha.parentElement.children].indexOf(linha);
+    hjPagos.set(c.id, { t: c.descricao, v: c.valor, categoria: c.categoria, posicao });
+    clearTimeout(hjPagos.t); hjPagos.t = setTimeout(() => { hjPagos.clear(); agendarRender(); }, 5000);
     store.atualizar('contas', c.id, { pago: true, pagoEm: C.hojeISO(), carteiraId: c.carteiraId || carteiraPadrao() });
     toast(`${c.descricao} marcada como paga`, () => { hjPagos.delete(c.id); store.atualizar('contas', c.id, antes); });
   },
